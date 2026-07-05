@@ -1,0 +1,81 @@
+:root {
+  --bg: #ffffff;
+  --text: #121417;
+  --muted: #65717f;
+  --border: #dce2ea;
+  --accent: #2481cc;
+  --accent-hover: #1b6ead;
+  --surface: #f6f8fb;
+  font-family:
+    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111318;
+    --text: #f2f5f8;
+    --muted: #9ba7b4;
+    --border: #2b333d;
+    --accent: #58a8ea;
+    --accent-hover: #7bbcf0;
+    --surface: #171b21;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100svh;
+}
+
+button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 8px;
+  padding: 0 16px;
+  font: inherit;
+  color: white;
+  background: var(--accent);
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--accent-hover);
+}
+
+h1,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: 28px;
+  line-height: 1.2;
+  font-weight: 650;
+}
+
+.app-shell,
+.auth-error {
+  min-height: 100svh;
+  padding: max(24px, env(safe-area-inset-top)) 20px
+    max(24px, env(safe-area-inset-bottom));
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+}
+
+.auth-error {
+  gap: 12px;
+  text-align: center;
+}
