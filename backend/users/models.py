@@ -29,7 +29,10 @@ class CustomUser(AbstractBaseUser, PermissionsMixin):
         db_table = "user"
         verbose_name = "User"
         verbose_name_plural = "Users"
-        indexes = [models.Index(fields=["-created_at", "-telegram_id"])]
 
     def __str__(self):
         return self.username or self.first_name or str(self.telegram_id)
+
+    def get_username(self) -> str:
+        # Django expects text here, and the admin theme takes its first letter.
+        return str(self.telegram_id)

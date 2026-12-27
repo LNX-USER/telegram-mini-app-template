@@ -12,6 +12,7 @@ DEBUG = env_bool("DJANGO_DEBUG")
 SECRET_KEY = env("SECRET_KEY", "local-development-key-do-not-use-online" if DEBUG else "")
 TELEGRAM_BOT_TOKEN = env("TELEGRAM_BOT_TOKEN")
 BOT_SECRET = env("BOT_SECRET")
+APP_NAME = env("APP_NAME", "Mini App")
 
 # The emulator signs users in without Telegram, so it exists only on a
 # developer machine: debug is on and there is no real bot to protect.
@@ -157,8 +158,9 @@ TIME_ZONE = env("TIME_ZONE", "UTC")
 USE_TZ = True
 
 UNFOLD = {
-    "SITE_TITLE": "Mini App admin",
-    "SITE_HEADER": "Mini App",
+    "SITE_TITLE": f"{APP_NAME} admin",
+    "SITE_HEADER": APP_NAME,
+    "LOGIN": {"form": "users.forms.AdminLoginForm"},
     "COLORS": {
         "primary": {
             "50": "#eef3ff",
