@@ -1,8 +1,10 @@
 from decimal import Decimal
 
+from django.conf import settings
 from django.core.management.base import BaseCommand
 
 from shop.models import Product
+from users.models import CustomUser
 
 PRODUCTS = [
     {
@@ -52,6 +54,11 @@ class Command(BaseCommand):
     help = "Adds the demo products. Products you have changed stay as they are."
 
     def handle(self, **options):
+        self.add_products()
+        if settings.EMULATOR:
+            self.add_admin()
+
+    def add_products(self):
         for position, fields in enumerate(PRODUCTS):
             product = Product(**fields, position=position, image=f"/products/{fields['slug']}.webp")
             if Product.objects.filter(slug=product.slug).exists():
@@ -59,3 +66,13 @@ class Command(BaseCommand):
             product.full_clean()
             product.save()
             self.stdout.write(f"Added {product}")
+
+    def add_admin(self):
+        """The first user of the emulator can open the admin too. Never exists on a server."""
+        if CustomUser.objects.filter(is_superuser=True).exists():
+            return
+        admin, _ = CustomUser.objects.get_or_create(pk=1)
+        admin.is_staff = admin.is_superuser = True
+        admin.set_password("admin")
+        admin.save(update_fields=["is_staff", "is_superuser", "password"])
+        self.stdout.write("Added an administrator, ID 1, password admin")
