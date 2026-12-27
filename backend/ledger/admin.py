@@ -1,10 +1,11 @@
 from django.contrib import admin
+from unfold.admin import ModelAdmin
 
 from .models import Entry
 
 
 @admin.register(Entry)
-class EntryAdmin(admin.ModelAdmin):
+class EntryAdmin(ModelAdmin):
     list_display = ("created_at", "user", "kind", "amount", "balance_after", "key")
     list_filter = ("kind", "created_at")
     search_fields = ("user__telegram_id", "user__username", "key")

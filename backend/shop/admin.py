@@ -1,4 +1,5 @@
 from django.contrib import admin, messages
+from unfold.admin import ModelAdmin
 
 from .models import Order, Product
 from .services import stars
@@ -6,7 +7,7 @@ from .services.telegram import TelegramError
 
 
 @admin.register(Product)
-class ProductAdmin(admin.ModelAdmin):
+class ProductAdmin(ModelAdmin):
     list_display = (
         "title_en",
         "kind",
@@ -22,7 +23,7 @@ class ProductAdmin(admin.ModelAdmin):
 
 
 @admin.register(Order)
-class OrderAdmin(admin.ModelAdmin):
+class OrderAdmin(ModelAdmin):
     list_display = ("code", "user", "product", "method", "price", "status", "created_at")
     list_filter = ("status", "method", "created_at")
     search_fields = ("code", "external_id", "user__telegram_id", "user__username")

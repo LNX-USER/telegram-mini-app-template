@@ -38,6 +38,7 @@ if not DEBUG:
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost")
 
 INSTALLED_APPS = [
+    "unfold",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -154,6 +155,26 @@ CSRF_COOKIE_SECURE = not DEBUG
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = env("TIME_ZONE", "UTC")
 USE_TZ = True
+
+UNFOLD = {
+    "SITE_TITLE": "Mini App admin",
+    "SITE_HEADER": "Mini App",
+    "COLORS": {
+        "primary": {
+            "50": "#eef3ff",
+            "100": "#dde7ff",
+            "200": "#bfd0ff",
+            "300": "#94b0ff",
+            "400": "#6288ff",
+            "500": "#2b5bff",
+            "600": "#2049e0",
+            "700": "#1b3cb8",
+            "800": "#1a3492",
+            "900": "#1a2f74",
+            "950": "#111d47",
+        }
+    },
+}
 
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "static"
