@@ -14,6 +14,7 @@ from services.backend import Backend, BackendRefused, BackendUnavailable
 
 logger = logging.getLogger(__name__)
 
+FIRST_DELAY = 1
 MAX_DELAY = 60
 
 OnDone = Callable[[dict, dict], Awaitable[None]]
@@ -40,6 +41,9 @@ class Outbox:
             (path, json.dumps(data, sort_keys=True), json.dumps(note)),
         )
         self._wake.set()
+
+    def close(self) -> None:
+        self._db.close()
 
     def waiting(self) -> int:
         return self._db.execute("SELECT count(*) FROM job WHERE refused = 0").fetchone()[0]
@@ -78,12 +82,20 @@ class Outbox:
         except Exception:
             logger.warning("Could not send a message about a payment", exc_info=True)
 
+    async def _try_to_flush(self) -> bool:
+        """If this loop died, payments would wait for a restart, so it survives any error."""
+        try:
+            return await self.flush()
+        except Exception:
+            logger.exception("Payments wait because of an unexpected error")
+            return False
+
     async def run(self) -> None:
-        delay = 1
+        delay = FIRST_DELAY
         while True:
             self._wake.clear()
-            if await self.flush():
-                delay = 1
+            if await self._try_to_flush():
+                delay = FIRST_DELAY
                 await self._wake.wait()
             else:
                 await asyncio.sleep(delay)

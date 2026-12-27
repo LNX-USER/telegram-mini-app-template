@@ -1,6 +1,8 @@
+import asyncio
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from services.backend import BackendRefused, BackendUnavailable
 from services.outbox import Outbox
@@ -34,7 +36,9 @@ class OutboxTest(unittest.IsolatedAsyncioTestCase):
         async def on_refused(path, data):
             self.refused.append(data)
 
-        return Outbox(self.path, backend, on_done, on_refused)
+        outbox = Outbox(self.path, backend, on_done, on_refused)
+        self.addCleanup(outbox.close)
+        return outbox
 
     async def test_a_payment_survives_a_restart_and_a_dead_backend(self):
         first = self.outbox(FakeBackend(BackendUnavailable("down")))
@@ -74,3 +78,18 @@ class OutboxTest(unittest.IsolatedAsyncioTestCase):
         outbox.put("payments/", {"charge_id": "a"}, {})
         with self.assertLogs("services.outbox", "WARNING"):
             self.assertTrue(await outbox.flush())
+
+    async def test_the_queue_survives_an_unexpected_error(self):
+        outbox = self.outbox(FakeBackend(ValueError("not JSON")))
+        outbox.put("payments/", {"charge_id": "a"}, {"chat_id": 1})
+        with (
+            mock.patch("services.outbox.FIRST_DELAY", 0),
+            self.assertLogs("services.outbox", "ERROR"),
+        ):
+            sender = asyncio.create_task(outbox.run())
+            async with asyncio.timeout(2):
+                while outbox.waiting():
+                    await asyncio.sleep(0)
+            sender.cancel()
+            await asyncio.gather(sender, return_exceptions=True)
+        self.assertEqual(self.done, [{"chat_id": 1}])
