@@ -2,9 +2,9 @@
 name = "telegram-miniapp-bot"
 version = "0.1.0"
 description = "Aiogram bot starter for Telegram Mini Apps."
-requires-python = ">=3.11"
+requires-python = ">=3.13"
 dependencies = [
-  "aiogram>=3.17,<4.0",
+  "aiogram>=3.34,<4.0",
   "aiohttp>=3.11,<4.0",
-  "python-dotenv>=1.0,<2.0",
+  "python-dotenv>=1.2,<2.0",
 ]
