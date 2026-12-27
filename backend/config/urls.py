@@ -15,6 +15,9 @@ urlpatterns = [
     path("api/", include("rewards.urls")),
 ]
 
+if settings.EMULATOR:
+    urlpatterns += [path("api/dev/", include("emulator.urls"))]
+
 if settings.DEBUG:
     urlpatterns += [
         path("api/schema/", SpectacularAPIView.as_view(permission_classes=[]), name="schema"),
