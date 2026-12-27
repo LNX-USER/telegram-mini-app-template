@@ -12,5 +12,6 @@ if __name__ == "__main__":
             "PYTHON_DOTENV_DISABLED": "1",
             "DJANGO_DEBUG": "1",
             "TELEGRAM_BOT_TOKEN": "",
+            "LOG_LEVEL": "CRITICAL",
         }
     execute_from_command_line(sys.argv)
