@@ -1,0 +1,45 @@
+.tag {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-width: 5.5rem;
+  height: 2.75rem;
+  padding: 0 0.875rem;
+  border-radius: 0.6rem;
+  background: var(--action);
+  box-shadow: 0 0.25rem 0 var(--action-edge);
+  color: var(--on-action);
+  font: 900 var(--text-number) / 1 var(--display);
+}
+
+.tag svg {
+  width: 0.7em;
+  height: 0.7em;
+}
+
+/* Two loops of string over the edge of the board. */
+.tag::before,
+.tag::after {
+  position: absolute;
+  bottom: 100%;
+  left: 1.1rem;
+  width: 0.2rem;
+  height: 1rem;
+  border-radius: 1rem;
+  background: var(--gold);
+  content: '';
+}
+
+.tag::after {
+  right: 1.1rem;
+  left: auto;
+}
+
+.owned {
+  composes: tag;
+  background: var(--surface);
+  box-shadow: 0 0.25rem 0 var(--board-edge);
+  color: var(--ink);
+}

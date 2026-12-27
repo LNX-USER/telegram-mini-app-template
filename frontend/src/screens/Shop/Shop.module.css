@@ -1,0 +1,10 @@
+.shop {
+  padding-bottom: var(--gap);
+}
+
+.shop > h1,
+.shop > p {
+  max-width: var(--column);
+  margin: 0 auto;
+  padding: 1rem var(--gap) 0;
+}

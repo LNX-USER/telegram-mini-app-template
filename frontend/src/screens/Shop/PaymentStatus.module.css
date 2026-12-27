@@ -1,0 +1,35 @@
+.status {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius);
+  background: var(--well);
+  font-weight: 550;
+}
+
+.paid {
+  background: var(--gold);
+  color: #11204a;
+}
+
+.failed,
+.refused {
+  color: var(--danger);
+}
+
+.spinner {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 0.2rem solid var(--board-edge);
+  border-top-color: var(--action);
+  border-radius: 50%;
+  animation: turn 0.8s linear infinite;
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
