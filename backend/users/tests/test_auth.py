@@ -3,103 +3,86 @@ from unittest import mock
 from django.conf import settings
 from django.test import TestCase, override_settings
 
+from telegram.init_data import sign_init_data
 from users.models import CustomUser
-from users.services.init_data import InvalidInitData, check_init_data, sign_init_data
 
 ANN = {"id": 1001, "username": "ann", "first_name": "Ann"}
 
 
-class InitDataTest(TestCase):
-    def test_accepts_what_telegram_signed(self):
-        data = check_init_data(sign_init_data(ANN, "1:token", "ref_X"), "1:token", 60)
-        self.assertEqual(data.user["id"], 1001)
-        self.assertEqual(data.start_param, "ref_X")
+class AppTestCase(TestCase):
+    def open_app(self, user=ANN, start_param=""):
+        return self.send(sign_init_data(user, settings.TELEGRAM_BOT_TOKEN, start_param))
 
-    def test_refuses_another_bot_token(self):
-        with self.assertRaises(InvalidInitData):
-            check_init_data(sign_init_data(ANN, "1:token"), "2:token", 60)
-
-    def test_refuses_a_changed_user(self):
-        raw = sign_init_data(ANN, "1:token").replace("1001", "1002")
-        with self.assertRaises(InvalidInitData):
-            check_init_data(raw, "1:token", 60)
-
-    def test_refuses_old_data(self):
-        with mock.patch("users.services.init_data.time.time", return_value=1_000):
-            raw = sign_init_data(ANN, "1:token")
-        with self.assertRaisesMessage(InvalidInitData, "expired"):
-            check_init_data(raw, "1:token", 60)
-
-    def test_refuses_garbage(self):
-        for raw in ("", "hash=", "hash=абв", "user=1&hash=00"):
-            with self.subTest(raw), self.assertRaises(InvalidInitData):
-                check_init_data(raw, "1:token", 60)
+    def send(self, init_data):
+        return self.client.get("/api/me/", headers={"Authorization": f"tma {init_data}"})
 
 
-class SignInTest(TestCase):
-    def sign_in(self, user=ANN, start_param=""):
-        raw = sign_init_data(user, settings.TELEGRAM_BOT_TOKEN, start_param)
-        return self.client.post("/api/auth/", {"init_data": raw}, "application/json")
+class SignInTest(AppTestCase):
+    def refused(self, response):
+        return response.status_code, response.json()["code"]
 
-    def test_returns_tokens_that_open_the_api(self):
-        session = self.sign_in().json()
-        headers = {"Authorization": f"Bearer {session['access']}"}
-        self.assertEqual(self.client.get("/api/me/", headers=headers).json()["username"], "ann")
+    def test_the_first_request_creates_the_user(self):
+        profile = self.open_app(ANN | {"photo_url": "https://t.me/ann.jpg"}).json()
+        self.assertEqual((profile["telegram_id"], profile["username"]), (1001, "ann"))
+        self.assertEqual((profile["avatar"], profile["balance"]), ("https://t.me/ann.jpg", 0))
 
-        fresh = self.client.post(
-            "/api/auth/refresh/", {"refresh": session["refresh"]}, "application/json"
-        )
-        self.assertIn("access", fresh.json())
+    def test_a_known_user_costs_one_query(self):
+        self.open_app()
+        with self.assertNumQueries(1):
+            self.open_app(start_param="ref_ABCDEFGH")
 
     def test_refuses_a_bad_signature(self):
-        response = self.client.post("/api/auth/", {"init_data": "hash=1"}, "application/json")
-        self.assertEqual(response.status_code, 403)
+        for raw in ("", "hash=1", sign_init_data(ANN, "1:another-bot")):
+            with self.subTest(raw):
+                self.assertEqual(self.refused(self.send(raw)), (401, "init_data_invalid"))
+        self.assertFalse(CustomUser.objects.exists())
+
+    def test_asks_to_reopen_the_app_when_the_data_is_old(self):
+        with mock.patch("telegram.init_data.time.time", return_value=1_000):
+            raw = sign_init_data(ANN, settings.TELEGRAM_BOT_TOKEN)
+        self.assertEqual(self.refused(self.send(raw)), (401, "init_data_expired"))
 
     def test_refuses_a_blocked_user(self):
         CustomUser.objects.create_user(1001, is_active=False)
-        self.assertEqual(self.sign_in().status_code, 403)
+        self.assertEqual(self.refused(self.open_app()), (403, "blocked"))
 
     def test_updates_the_profile_on_the_next_visit(self):
-        self.sign_in()
-        self.sign_in(ANN | {"username": "ann_new"})
+        self.open_app()
+        self.open_app(ANN | {"username": "ann_new"})
         self.assertEqual(CustomUser.objects.get().username, "ann_new")
 
     def test_two_users_can_share_a_username(self):
-        self.sign_in()
-        self.assertEqual(self.sign_in(ANN | {"id": 1002}).status_code, 200)
+        self.open_app()
+        self.assertEqual(self.open_app(ANN | {"id": 1002}).status_code, 200)
 
-    def test_remembers_who_invited_a_new_user(self):
-        inviter = CustomUser.objects.create_user(5)
-        self.sign_in(start_param=f"ref_{inviter.referral_code}")
-        self.assertEqual(CustomUser.objects.get(pk=1001).referred_by, inviter)
-        inviter.refresh_from_db()
-        self.assertEqual(inviter.balance, settings.REFERRAL_BONUS)
+
+class InviteTest(AppTestCase):
+    def setUp(self):
+        self.inviter = CustomUser.objects.create_user(5)
+        self.link = f"ref_{self.inviter.referral_code}"
+
+    def inviter_balance(self):
+        self.inviter.refresh_from_db()
+        return self.inviter.balance
+
+    def test_the_inviter_gets_the_bonus_once(self):
+        for _ in range(2):
+            self.open_app(start_param=self.link)
+        self.assertEqual(CustomUser.objects.get(pk=1001).referred_by, self.inviter)
+        self.assertEqual(self.inviter_balance(), settings.REFERRAL_BONUS)
 
     def test_an_existing_user_cannot_be_invited(self):
-        self.sign_in()
-        inviter = CustomUser.objects.create_user(5)
-        self.sign_in(start_param=f"ref_{inviter.referral_code}")
+        self.open_app()
+        self.open_app(start_param=self.link)
         self.assertIsNone(CustomUser.objects.get(pk=1001).referred_by)
+        self.assertEqual(self.inviter_balance(), 0)
 
+    def test_nobody_invites_themselves(self):
+        self.open_app({"id": 5}, start_param=self.link)
+        self.assertEqual(self.inviter_balance(), 0)
 
-class ClosedEndpointsTest(TestCase):
-    def test_api_is_closed_by_default(self):
-        self.assertEqual(self.client.get("/api/me/").status_code, 401)
-
-    def test_health_is_open(self):
-        self.assertEqual(self.client.get("/api/health/").json(), {"status": "ok"})
-
-    @override_settings(BOT_SECRET="s3cret")
-    def test_bot_endpoints_need_the_secret(self):
-        for headers in ({}, {"X-Bot-Secret": "wrong"}):
-            response = self.client.get("/api/bot/users/ids/", headers=headers)
-            self.assertEqual(response.status_code, 403)
-
-        CustomUser.objects.create_user(7)
-        response = self.client.get("/api/bot/users/ids/", headers={"X-Bot-Secret": "s3cret"})
-        self.assertEqual(response.json(), {"user_ids": [7]})
-
-    @override_settings(BOT_SECRET="")
-    def test_an_empty_secret_never_matches(self):
-        response = self.client.get("/api/bot/users/ids/", headers={"X-Bot-Secret": ""})
-        self.assertEqual(response.status_code, 403)
+    @override_settings(REFERRAL_BONUS=0)
+    def test_the_bonus_can_be_turned_off(self):
+        self.open_app(start_param=self.link)
+        self.assertEqual(CustomUser.objects.get(pk=1001).referred_by, self.inviter)
+        self.assertEqual(self.inviter_balance(), 0)

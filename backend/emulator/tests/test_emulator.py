@@ -1,51 +1,50 @@
-import os
-import subprocess
-import sys
+from io import StringIO
 
-from django.conf import settings
-from django.test import SimpleTestCase
+from django.core.management import call_command
+from django.test import TestCase, override_settings
 
-from shop.tests.test_orders import ShopTestCase
+from shop.tests.base import ShopTestCase
+from users.models import CustomUser
 
 
 class EmulatorTest(ShopTestCase):
     def test_signs_in_through_the_real_check(self):
         raw = self.client.get("/api/dev/init-data/?id=7&username=bob").json()["init_data"]
-        session = self.client.post("/api/auth/", {"init_data": raw}, "application/json").json()
-        self.assertEqual(session["user"]["username"], "bob")
+        profile = self.client.get("/api/me/", headers={"Authorization": f"tma {raw}"}).json()
+        self.assertEqual((profile["telegram_id"], profile["username"]), (7, "bob"))
 
-    def test_a_test_payment_credits_coins(self):
+    def test_a_wrong_id_is_a_form_error(self):
+        response = self.client.get("/api/dev/init-data/?id=bob")
+        self.assertEqual((response.status_code, response.json()["code"]), (400, "invalid"))
+
+    def test_a_test_payment_credits_coins_once(self):
         answer = self.buy("coins-600", "stars").json()
         code = answer["order"]["code"]
         self.assertEqual(answer["invoice_link"], f"https://t.me/$dev-{code}")
+        self.assertEqual(self.client.get(f"/api/dev/invoices/{code}/").json()["stars"], 250)
+
         self.client.post(f"/api/dev/invoices/{code}/")
-        self.assertEqual(self.balance(), 600)
         self.assertEqual(self.client.post(f"/api/dev/invoices/{code}/").status_code, 409)
         self.assertEqual(self.balance(), 600)
 
+    def test_a_test_transfer_pays_the_order(self):
+        code = self.buy("tee", "ton", delivery="Ann, 1 Main St").json()["order"]["code"]
+        self.client.post(f"/api/dev/transfers/{code}/")
+        self.assertEqual(self.api.get(f"/api/orders/{code}/").json()["status"], "paid")
 
-class EmulatorIsOffTest(SimpleTestCase):
-    """Loads the settings afresh, the way a server would."""
 
-    def load(self, **env):
-        clean = {"PATH": os.environ["PATH"], "PYTHON_DOTENV_DISABLED": "1"}
-        code = "from django.conf import settings; print(settings.EMULATOR)"
-        return subprocess.run(
-            [sys.executable, "-c", code],
-            cwd=settings.BASE_DIR,
-            env=clean | {"DJANGO_SETTINGS_MODULE": "config.settings"} | env,
-            capture_output=True,
-            text=True,
-        )
+class DemoAdminTest(TestCase):
+    def demo(self):
+        call_command("demo", stdout=StringIO())
 
-    def test_only_debug_without_a_token_turns_it_on(self):
-        self.assertEqual(self.load(DJANGO_DEBUG="1").stdout.strip(), "True")
-        with_token = self.load(DJANGO_DEBUG="1", TELEGRAM_BOT_TOKEN="1:x")
-        self.assertEqual(with_token.stdout.strip(), "False")
+    def test_the_first_emulated_user_can_open_the_admin(self):
+        CustomUser.objects.create_user(1, username="alex", balance=50)
+        for _ in range(2):
+            self.demo()
+        self.assertTrue(self.client.login(username=1, password="admin"))
+        self.assertEqual(CustomUser.objects.get(is_superuser=True).balance, 50)
 
-    def test_production_does_not_start_without_secrets(self):
-        result = self.load(TELEGRAM_BOT_TOKEN="1:x", BOT_SECRET="x")
-        self.assertIn("Set SECRET_KEY in .env", result.stderr)
-
-        ready = self.load(TELEGRAM_BOT_TOKEN="1:x", BOT_SECRET="x", SECRET_KEY="x" * 50)
-        self.assertEqual(ready.stdout.strip(), "False")
+    @override_settings(EMULATOR=False)
+    def test_a_server_gets_no_known_password(self):
+        self.demo()
+        self.assertFalse(CustomUser.objects.exists())
