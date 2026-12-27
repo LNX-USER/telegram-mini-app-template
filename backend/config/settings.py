@@ -1,33 +1,41 @@
-import os
+import hashlib
 from datetime import timedelta
 from pathlib import Path
 
-from corsheaders.defaults import default_headers
-from dotenv import find_dotenv, load_dotenv
+from django.core.exceptions import ImproperlyConfigured
 
-load_dotenv(find_dotenv())
+from .env import env, env_bool, env_int, env_list
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+DEBUG = env_bool("DJANGO_DEBUG")
+SECRET_KEY = env("SECRET_KEY", "local-development-key-do-not-use-online" if DEBUG else "")
+TELEGRAM_BOT_TOKEN = env("TELEGRAM_BOT_TOKEN")
+BOT_SECRET = env("BOT_SECRET")
 
-def get_bool_env(name: str, default: bool = False) -> bool:
-    value = os.getenv(name)
-    if value is None:
-        return default
-    return value.lower() in ("1", "true", "yes", "on")
+# The emulator signs users in without Telegram, so it exists only on a
+# developer machine: debug is on and there is no real bot to protect.
+EMULATOR = DEBUG and not TELEGRAM_BOT_TOKEN
 
+if EMULATOR:
+    TELEGRAM_BOT_TOKEN = "0:" + hashlib.sha256(SECRET_KEY.encode()).hexdigest()
 
-def get_list_env(name: str, default: str = "") -> list[str]:
-    raw_value = os.getenv(name, default)
-    return [item.strip() for item in raw_value.split(",") if item.strip()]
+if not DEBUG:
+    missing = [
+        name
+        for name, value in {
+            "SECRET_KEY": SECRET_KEY,
+            "TELEGRAM_BOT_TOKEN": TELEGRAM_BOT_TOKEN,
+            "BOT_SECRET": BOT_SECRET,
+        }.items()
+        if not value
+    ]
+    if missing:
+        raise ImproperlyConfigured(
+            f"Set {', '.join(missing)} in .env, or DJANGO_DEBUG=true for local work."
+        )
 
-
-SECRET_KEY = os.getenv(
-    "SECRET_KEY",
-    "django-insecure-change-me-for-local-development-only-please-replace",
-)
-DEBUG = get_bool_env("DJANGO_DEBUG", True)
-ALLOWED_HOSTS = get_list_env("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost")
+ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -38,17 +46,16 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "corsheaders",
     "rest_framework",
-    "rest_framework_simplejwt",
     "drf_spectacular",
-    "users.apps.UsersConfig",
+    "users",
 ]
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.common.CommonMiddleware",
-    "django.middleware.locale.LocaleMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
@@ -56,15 +63,14 @@ MIDDLEWARE = [
 ]
 
 ROOT_URLCONF = "config.urls"
+WSGI_APPLICATION = "config.wsgi.application"
 
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [BASE_DIR / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
-                "django.template.context_processors.debug",
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
@@ -73,142 +79,88 @@ TEMPLATES = [
     },
 ]
 
-WSGI_APPLICATION = "config.wsgi.application"
-ASGI_APPLICATION = "config.asgi.application"
-
-if os.getenv("POSTGRES_DB"):
+if env("POSTGRES_DB"):
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",
-            "NAME": os.getenv("POSTGRES_DB"),
-            "USER": os.getenv("POSTGRES_USER", "postgres"),
-            "PASSWORD": os.getenv("POSTGRES_PASSWORD", "postgres"),
-            "HOST": os.getenv("POSTGRES_HOST", "localhost"),
-            "PORT": os.getenv("POSTGRES_PORT", "5432"),
-            "CONN_MAX_AGE": 0,
-            "DISABLE_SERVER_SIDE_CURSORS": True,
+            "NAME": env("POSTGRES_DB"),
+            "USER": env("POSTGRES_USER", "postgres"),
+            "PASSWORD": env("POSTGRES_PASSWORD"),
+            "HOST": env("POSTGRES_HOST", "localhost"),
+            "PORT": env("POSTGRES_PORT", "5432"),
         }
     }
 else:
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
-            "NAME": os.getenv("SQLITE_DB_PATH") or BASE_DIR / "db.sqlite3",
+            "NAME": env("SQLITE_DB_PATH") or BASE_DIR / "db.sqlite3",
+            # Take the write lock at the start of a transaction, so two
+            # requests cannot read the same balance and both spend it.
+            "OPTIONS": {"transaction_mode": "IMMEDIATE", "timeout": 20},
         }
     }
 
+AUTH_USER_MODEL = "users.CustomUser"
 AUTH_PASSWORD_VALIDATORS = [
-    {
-        "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
-    },
-    {
-        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
-    },
-    {
-        "NAME": "django.contrib.auth.password_validation.CommonPasswordValidator",
-    },
-    {
-        "NAME": "django.contrib.auth.password_validation.NumericPasswordValidator",
-    },
+    {"NAME": f"django.contrib.auth.password_validation.{name}"}
+    for name in ("MinimumLengthValidator", "CommonPasswordValidator", "NumericPasswordValidator")
 ]
 
-CORS_ALLOW_HEADERS = list(default_headers) + ["x-idempotency-key"]
-CORS_ALLOWED_ORIGINS = get_list_env("CORS_ALLOWED_ORIGINS")
-CSRF_TRUSTED_ORIGINS = get_list_env("CSRF_TRUSTED_ORIGINS")
-CORS_ALLOW_ALL_ORIGINS = get_bool_env("CORS_ALLOW_ALL_ORIGINS", DEBUG)
-
-LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
-LOGGING = {
-    "version": 1,
-    "disable_existing_loggers": False,
-    "formatters": {
-        "verbose": {
-            "format": "[{asctime}] [{levelname}] [{name}:{lineno}] {message}",
-            "style": "{",
-            "datefmt": "%Y-%m-%d %H:%M:%S",
-        },
-        "simple": {
-            "format": "{levelname}: {message}",
-            "style": "{",
-        },
-    },
-    "handlers": {
-        "console": {
-            "class": "logging.StreamHandler",
-            "formatter": "verbose",
-        },
-    },
-    "root": {
-        "handlers": ["console"],
-        "level": LOG_LEVEL,
-    },
-    "loggers": {
-        "django": {
-            "handlers": ["console"],
-            "level": LOG_LEVEL,
-            "propagate": False,
-        },
-        "django.request": {
-            "handlers": ["console"],
-            "level": "ERROR",
-            "propagate": False,
-        },
-        "django.db.backends": {
-            "handlers": ["console"],
-            "level": "WARNING",
-        },
-    },
-}
-
 REST_FRAMEWORK = {
-    "DEFAULT_AUTHENTICATION_CLASSES": (
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
-    ),
-    "DEFAULT_PERMISSION_CLASSES": [
-        "rest_framework.permissions.AllowAny",
-    ],
+    "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework_simplejwt.authentication.JWTAuthentication"],
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    # Checking the chain calls an outside service, so one person cannot do it nonstop.
+    "DEFAULT_THROTTLE_RATES": {"chain": "30/min"},
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
 
 SPECTACULAR_SETTINGS = {
-    "TITLE": "Telegram Mini App Base API",
-    "DESCRIPTION": "Starter API for Telegram Mini Apps.",
-    "VERSION": "0.1.0",
+    "TITLE": "Telegram Mini App API",
+    "VERSION": "2.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
 }
 
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=30),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=14),
-    "ROTATE_REFRESH_TOKENS": False,
-    "SIGNING_KEY": SECRET_KEY,
-    "AUTH_HEADER_TYPES": ("Bearer",),
     "USER_ID_FIELD": "telegram_id",
     "USER_ID_CLAIM": "telegram_id",
 }
 
-TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
-TELEGRAM_AUTH_MAX_AGE_SECONDS = int(
-    os.getenv("TELEGRAM_AUTH_MAX_AGE_SECONDS", "86400")
-)
-TELEGRAM_AUTH_ALLOW_INSECURE_DEV = get_bool_env(
-    "TELEGRAM_AUTH_ALLOW_INSECURE_DEV",
-    False,
-)
+TELEGRAM_AUTH_MAX_AGE_SECONDS = env_int("TELEGRAM_AUTH_MAX_AGE_SECONDS", 86_400)
 
-AUTH_USER_MODEL = "users.CustomUser"
+# Coins for inviting a friend. 0 turns the bonus off.
+REFERRAL_BONUS = env_int("REFERRAL_BONUS", 50)
+
+# Physical goods can be paid in TON. An empty wallet turns this off.
+TON_WALLET = env("TON_WALLET")
+TON_NETWORK = env("TON_NETWORK", "mainnet")
+TONCENTER_API_KEY = env("TONCENTER_API_KEY")
+
+# The Mini App is served from the same domain as the API, so CORS stays closed
+# unless you host them apart.
+CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS")
+CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")
 
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-SECURE_SSL_REDIRECT = get_bool_env("SECURE_SSL_REDIRECT", False)
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
 
 LANGUAGE_CODE = "en-us"
-USE_I18N = True
-TIME_ZONE = os.getenv("TIME_ZONE", "UTC")
+TIME_ZONE = env("TIME_ZONE", "UTC")
 USE_TZ = True
 
-STATIC_URL = "/api/static/"
+STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "static"
-MEDIA_ROOT = BASE_DIR / "media"
-MEDIA_URL = "/api/media/"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"line": {"format": "{asctime} {levelname} {name}: {message}", "style": "{"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "line"}},
+    "root": {"handlers": ["console"], "level": env("LOG_LEVEL", "INFO")},
+}
