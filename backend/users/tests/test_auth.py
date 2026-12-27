@@ -72,6 +72,8 @@ class SignInTest(TestCase):
         inviter = CustomUser.objects.create_user(5)
         self.sign_in(start_param=f"ref_{inviter.referral_code}")
         self.assertEqual(CustomUser.objects.get(pk=1001).referred_by, inviter)
+        inviter.refresh_from_db()
+        self.assertEqual(inviter.balance, settings.REFERRAL_BONUS)
 
     def test_an_existing_user_cannot_be_invited(self):
         self.sign_in()

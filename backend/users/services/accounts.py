@@ -1,5 +1,8 @@
+from django.conf import settings
 from django.db import transaction
 
+from ledger.models import Entry
+from ledger.services import post_entry
 from users.models import CustomUser
 
 REFERRAL_PREFIX = "ref_"
@@ -26,6 +29,14 @@ def sync_user(
         # Only a new user can be invited, so nobody can switch inviters later.
         defaults=profile | {"referred_by": find_inviter(telegram_id, start_param)},
     )
+    if created and user.referred_by_id and settings.REFERRAL_BONUS:
+        post_entry(
+            user.referred_by_id,
+            settings.REFERRAL_BONUS,
+            Entry.Kind.REFERRAL,
+            f"referral:{telegram_id}",
+        )
+
     changed = [name for name, value in profile.items() if getattr(user, name) != value]
     if changed:
         for name in changed:
