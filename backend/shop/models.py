@@ -1,8 +1,8 @@
 import secrets
 
 from django.conf import settings
-from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models import Q
 
 
 class Product(models.Model):
@@ -28,22 +28,36 @@ class Product(models.Model):
 
     class Meta:
         ordering = ["position", "id"]
+        constraints = [
+            # Telegram allows only Stars for digital goods, and a bot can be
+            # banned for anything else: https://core.telegram.org/bots/payments-stars
+            models.CheckConstraint(
+                name="ton_is_for_physical_goods",
+                condition=Q(kind="physical", price_stars=None, price_coins=None)
+                | (~Q(kind="physical") & Q(price_ton=None)),
+                violation_error_message="Physical goods are sold for TON, digital goods "
+                "for Stars or coins.",
+            ),
+            models.CheckConstraint(
+                name="only_coin_packs_give_coins",
+                condition=Q(kind="coins", coins__gt=0) | (~Q(kind="coins") & Q(coins=0)),
+                violation_error_message="Fill in the number of coins for coin packs only.",
+            ),
+            models.CheckConstraint(
+                name="coins_are_not_sold_for_coins",
+                condition=~Q(kind="coins") | Q(price_coins=None),
+                violation_error_message="Coins are not sold for coins.",
+            ),
+        ]
 
     def __str__(self):
         return self.title_en
 
-    def clean(self):
-        # Telegram allows only Stars for digital goods, and a bot can be
-        # banned for anything else: https://core.telegram.org/bots/payments-stars
-        if self.kind == self.Kind.PHYSICAL:
-            if self.price_stars is not None or self.price_coins is not None:
-                raise ValidationError("Physical goods are sold for TON, not for Stars or coins.")
-        elif self.price_ton is not None:
-            raise ValidationError("Digital goods are sold for Stars. TON is for physical goods.")
-        if (self.kind == self.Kind.COINS) != bool(self.coins):
-            raise ValidationError({"coins": "Fill this in for coin packs only."})
-        if self.kind == self.Kind.COINS and self.price_coins is not None:
-            raise ValidationError({"price_coins": "Coins are not sold for coins."})
+    def words(self, language: str) -> tuple[str, str]:
+        """The title and the text."""
+        if language == "ru":
+            return self.title_ru, self.text_ru
+        return self.title_en, self.text_en
 
 
 def order_code() -> str:
