@@ -35,7 +35,8 @@ async def main() -> None:
     dispatcher = build_dispatcher()
 
     logger.info("Starting %s bot with polling", APP_NAME)
-    await bot.delete_webhook(drop_pending_updates=True)
+    # Keep pending updates: a payment made while the bot was down is one of them.
+    await bot.delete_webhook(drop_pending_updates=False)
     await dispatcher.start_polling(bot)
 
 
