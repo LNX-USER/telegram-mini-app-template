@@ -3,13 +3,15 @@ from django.contrib import admin
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
-from .views import health_check
+from .views import app_config, health_check
 
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/health/", health_check),
+    path("api/config/", app_config),
     path("api/", include("users.urls")),
     path("api/", include("ledger.urls")),
+    path("api/", include("shop.urls")),
 ]
 
 if settings.DEBUG:
