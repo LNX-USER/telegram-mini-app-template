@@ -1,12 +1,13 @@
 from django.urls import path
-from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
+from rest_framework_simplejwt.views import TokenRefreshView
 
-from .views import AuthAPIView, RegisterUserAPIView, UserIdsAPIView
+from . import views
 
 urlpatterns = [
-    path("auth/", AuthAPIView.as_view(), name="auth"),
-    path("register/", RegisterUserAPIView.as_view(), name="register"),
-    path("ids/", UserIdsAPIView.as_view(), name="user_ids"),
-    path("jwt/create/", TokenObtainPairView.as_view(), name="jwt_create"),
-    path("jwt/refresh/", TokenRefreshView.as_view(), name="jwt_refresh"),
+    path("auth/", views.SignInView.as_view()),
+    path("auth/refresh/", TokenRefreshView.as_view()),
+    path("me/", views.MeView.as_view()),
+    # The proxy blocks /api/bot/ from outside, see deploy/Caddyfile.
+    path("bot/users/", views.BotUserView.as_view()),
+    path("bot/users/ids/", views.BotUserIdsView.as_view()),
 ]
