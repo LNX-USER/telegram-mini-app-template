@@ -43,3 +43,8 @@ pnpm-debug.log*
 .vscode/
 *.swp
 *.swo
+
+# Local data
+.env.local
+.dev/
+outbox.sqlite3*
