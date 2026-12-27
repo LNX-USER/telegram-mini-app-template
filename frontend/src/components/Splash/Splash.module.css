@@ -1,0 +1,24 @@
+.splash {
+  display: grid;
+  height: 100dvh;
+  place-items: center;
+}
+
+/* Most phones are ready sooner than the delay, then the coin is never seen. */
+.splash img {
+  animation:
+    appear 0.2s 0.3s both,
+    spin 1.2s 0.3s infinite ease-in-out;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes spin {
+  50% {
+    transform: scaleX(0.1);
+  }
+}

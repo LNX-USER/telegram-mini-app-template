@@ -1,0 +1,52 @@
+:root {
+  --field: #d9e8fb;
+  --floor: #bfd7f6;
+  --board: #ffffff;
+  --board-edge: #a3c0e8;
+  --surface: #ffffff;
+  --well: #e8f1fd;
+  --ink: #11204a;
+  --muted: #475783;
+  --action: #2b5bff;
+  --action-edge: #1b3fc4;
+  --on-action: #ffffff;
+  --link: #1f4be0;
+  --gold: #ffc02e;
+  --danger: #c4200c;
+  --scrim: rgb(16 27 59 / 0.55);
+
+  --display: 'Sofia Sans Extra Condensed', 'Arial Narrow', sans-serif;
+  --body: 'Onest Variable', system-ui, sans-serif;
+
+  --text-small: 0.875rem;
+  --text-title: 3.25rem;
+  --text-number: 2rem;
+
+  --gap: 1.25rem;
+  --radius: 1rem;
+  --column: 30rem;
+
+  --inset-top: calc(
+    var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px)
+  );
+  --inset-bottom: calc(
+    var(--tg-safe-area-inset-bottom, 0px) + var(--tg-content-safe-area-inset-bottom, 0px)
+  );
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --field: #101b3b;
+  --floor: #0a1229;
+  --board: #34498c;
+  --board-edge: #1f2e63;
+  --surface: #1a2852;
+  --well: #101b3b;
+  --ink: #f1f5ff;
+  --muted: #8f9fce;
+  --action-edge: #1a3bb8;
+  --link: #b3c7ff;
+  --danger: #ff9a8c;
+  --scrim: rgb(3 7 20 / 0.7);
+}

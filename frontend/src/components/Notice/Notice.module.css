@@ -1,0 +1,9 @@
+.notice {
+  display: grid;
+  gap: var(--gap);
+  width: 100%;
+  max-width: 22rem;
+  margin: auto;
+  padding: var(--gap);
+  text-align: center;
+}

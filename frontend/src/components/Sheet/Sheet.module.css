@@ -1,0 +1,49 @@
+.layer {
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-top: calc(var(--inset-top) + 1rem);
+}
+
+.scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--scrim);
+}
+
+.panel {
+  position: relative;
+  width: 100%;
+  max-width: var(--column);
+  max-height: 100%;
+  overflow-y: auto;
+  border-radius: 1.75rem 1.75rem 0 0;
+  background: var(--surface);
+  overscroll-behavior: contain;
+}
+
+.panel:focus-visible {
+  outline: none;
+}
+
+.grip {
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  height: 2.75rem;
+  cursor: grab;
+  touch-action: none;
+}
+
+.grip::after {
+  display: block;
+  width: 2.5rem;
+  height: 0.3rem;
+  margin: 0.6rem auto;
+  border-radius: 1rem;
+  background: var(--board-edge);
+  content: '';
+}

@@ -1,0 +1,6 @@
+/* The one plank of the shop: a shelf, a skirting board, the edge of a counter. */
+.board {
+  height: 0.875rem;
+  background: var(--board);
+  box-shadow: 0 0.3rem 0 var(--board-edge);
+}
