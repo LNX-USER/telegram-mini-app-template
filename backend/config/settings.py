@@ -2,6 +2,7 @@ import hashlib
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
+from django.utils.csp import CSP
 
 from .env import env, env_bool, env_int, env_list
 
@@ -45,7 +46,6 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
-    "corsheaders",
     "rest_framework",
     "drf_spectacular",
     "users",
@@ -56,15 +56,17 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
-    "whitenoise.middleware.WhiteNoiseMiddleware",
+    "django.middleware.csp.ContentSecurityPolicyMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
-    "corsheaders.middleware.CorsMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
+if not DEBUG:
+    # In development runserver gives out the static files itself.
+    MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")
 
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
@@ -92,6 +94,9 @@ if env("POSTGRES_DB"):
             "PASSWORD": env("POSTGRES_PASSWORD"),
             "HOST": env("POSTGRES_HOST", "localhost"),
             "PORT": env("POSTGRES_PORT", "5432"),
+            # Opening a connection for every request costs more than most of our queries.
+            "CONN_MAX_AGE": 60,
+            "CONN_HEALTH_CHECKS": True,
         }
     }
 else:
@@ -115,14 +120,15 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["users.authentication.InitDataAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     # Counted per user in each server process, so the real limit is a few times higher.
     "DEFAULT_THROTTLE_RATES": {"checkout": "20/min"},
     "EXCEPTION_HANDLER": "config.handlers.api_error",
-    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
 
 SPECTACULAR_SETTINGS = {
-    "TITLE": "Telegram Mini App API",
+    "TITLE": f"{APP_NAME} API",
     "VERSION": "2.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
 }
@@ -139,18 +145,28 @@ TON_WALLET = env("TON_WALLET")
 TON_NETWORK = env("TON_NETWORK", "mainnet")
 TONCENTER_API_KEY = env("TONCENTER_API_KEY")
 
-# The Mini App is served from the same domain as the API, so CORS stays closed
-# unless you host them apart.
-CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS")
 CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")
 
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
+# HSTS and the redirect to https are the work of the proxy.
+SILENCED_SYSTEM_CHECKS = ["security.W004", "security.W008"]
 
-LANGUAGE_CODE = "en-us"
+# For the admin: text written by users cannot run as a script there.
+SECURE_CSP = {
+    "default-src": [CSP.SELF],
+    # Alpine.js inside the admin theme builds functions from attributes.
+    "script-src": [CSP.SELF, CSP.UNSAFE_EVAL],
+    "style-src": [CSP.SELF, CSP.UNSAFE_INLINE],
+    "img-src": [CSP.SELF, "data:"],
+    "object-src": [CSP.NONE],
+    "base-uri": [CSP.NONE],
+    "form-action": [CSP.SELF],
+    "frame-ancestors": [CSP.NONE],
+}
+
 TIME_ZONE = env("TIME_ZONE", "UTC")
-USE_TZ = True
 
 UNFOLD = {
     "SITE_TITLE": f"{APP_NAME} admin",
@@ -175,8 +191,6 @@ UNFOLD = {
 
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "static"
-
-DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 LOG_LEVEL = env("LOG_LEVEL", "INFO")
 LOGGING = {

@@ -1,0 +1,41 @@
+import os
+import subprocess
+import sys
+
+from django.conf import settings
+from django.test import SimpleTestCase
+
+READY = {"TELEGRAM_BOT_TOKEN": "1:x", "BOT_SECRET": "x", "SECRET_KEY": "0123456789abcdef" * 4}
+
+
+class SettingsTest(SimpleTestCase):
+    """Loads the settings afresh, the way a server would."""
+
+    def manage(self, *command, **env):
+        clean = {"PATH": os.environ["PATH"], "PYTHON_DOTENV_DISABLED": "1"}
+        return subprocess.run(
+            [sys.executable, "manage.py", *command],
+            cwd=settings.BASE_DIR,
+            env=clean | env,
+            capture_output=True,
+            text=True,
+        )
+
+    def emulator(self, **env):
+        code = "from django.conf import settings; print(settings.EMULATOR)"
+        return self.manage("shell", "--no-imports", "-c", code, **env).stdout.strip()
+
+    def test_only_debug_without_a_token_turns_the_emulator_on(self):
+        self.assertEqual(self.emulator(DJANGO_DEBUG="1"), "True")
+        self.assertEqual(self.emulator(DJANGO_DEBUG="1", TELEGRAM_BOT_TOKEN="1:x"), "False")
+        self.assertEqual(self.emulator(**READY), "False")
+
+    def test_production_does_not_start_without_secrets(self):
+        for name in READY:
+            with self.subTest(name):
+                result = self.manage("check", **READY | {name: ""})
+                self.assertIn(f"Set {name} in .env", result.stderr)
+
+    def test_production_passes_the_check_of_django(self):
+        result = self.manage("check", "--deploy", "--fail-level", "WARNING", **READY)
+        self.assertEqual(result.returncode, 0, result.stderr)
