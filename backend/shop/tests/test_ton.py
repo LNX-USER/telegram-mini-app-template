@@ -1,13 +1,16 @@
 import base64
+from io import StringIO
 from unittest import mock
 
 import httpx
+from django.core.cache import cache
+from django.core.management import call_command
 from django.test import SimpleTestCase, override_settings
 
 from shop.models import Order
 from shop.services.ton import comment_payload
 
-from .test_orders import ShopTestCase
+from .base import ShopTestCase
 
 NANO = 10**9
 
@@ -33,13 +36,14 @@ class TonTest(ShopTestCase):
         self.transfer = answer["transfer"]
         self.code = answer["order"]["code"]
 
-    def check(self, *messages, **response):
-        reply = response or {"json": {"messages": list(messages)}}
+    def network(self, *messages, status=200):
         request = httpx.Request("GET", "https://testnet.toncenter.com")
-        with mock.patch(
-            "shop.services.ton.httpx.get",
-            return_value=httpx.Response(response.pop("status", 200), request=request, **reply),
-        ):
+        answer = httpx.Response(status, request=request, json={"messages": list(messages)})
+        return mock.patch("shop.services.ton.httpx.get", return_value=answer)
+
+    def check(self, *messages, **answer):
+        cache.clear()
+        with self.network(*messages, **answer):
             return self.api.get(f"/api/orders/{self.code}/")
 
     def message(self, **change):
@@ -73,5 +77,30 @@ class TonTest(ShopTestCase):
                 self.assertEqual(status, "pending")
 
     def test_a_silent_network_is_not_a_failed_payment(self):
-        self.assertEqual(self.check(status=500, json={}).status_code, 503)
+        response = self.check(status=500)
+        self.assertEqual((response.status_code, response.json()["code"]), (503, "try_later"))
         self.assertEqual(Order.objects.get().status, "pending")
+
+    def test_impatient_polling_does_not_reach_the_network(self):
+        with self.network() as network:
+            for _ in range(5):
+                self.assertEqual(self.api.get(f"/api/orders/{self.code}/").status_code, 200)
+        network.assert_called_once()
+
+    def test_finds_the_payment_of_a_buyer_who_closed_the_app(self):
+        with self.network(self.message()):
+            call_command("check_ton_payments", stdout=StringIO())
+        self.assertEqual(Order.objects.get().status, "paid")
+
+    def test_a_wallet_can_read_who_asks_for_money(self):
+        with self.settings(APP_NAME="Chest"):
+            response = self.client.get("/api/tonconnect-manifest.json", secure=True)
+        self.assertEqual(
+            response.json(),
+            {
+                "url": "https://testserver",
+                "name": "Chest",
+                "iconUrl": "https://testserver/icon.png",
+            },
+        )
+        self.assertEqual(response.headers["Access-Control-Allow-Origin"], "*")

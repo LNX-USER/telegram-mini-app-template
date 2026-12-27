@@ -8,9 +8,10 @@ import logging
 from django.conf import settings
 from django.db import transaction
 
+from config.errors import Refusal, TryLater
 from shop.models import Order
+from telegram import bot_api
 
-from . import telegram
 from .orders import mark_paid, mark_refunded, owns
 
 logger = logging.getLogger(__name__)
@@ -21,20 +22,19 @@ CURRENCY = "XTR"
 def invoice_link(order: Order, language: str) -> str:
     if settings.EMULATOR:
         return f"https://t.me/$dev-{order.code}"
-    product = order.product
-    title, text = (
-        (product.title_ru, product.text_ru)
-        if language == "ru"
-        else (product.title_en, product.text_en)
-    )
-    return telegram.call(
-        "createInvoiceLink",
-        title=title,
-        description=text,
-        payload=order.code,
-        currency=CURRENCY,
-        prices=[{"label": title, "amount": order.price}],
-    )
+    title, text = order.product.words(language)
+    try:
+        return bot_api.call(
+            "createInvoiceLink",
+            title=title,
+            description=text,
+            payload=order.code,
+            currency=CURRENCY,
+            prices=[{"label": title, "amount": order.price}],
+        )
+    except bot_api.TelegramError as error:
+        logger.error("No invoice link for order %s: %s", order.code, error)
+        raise TryLater from error
 
 
 def pre_checkout_error(code: str, user_id: int, currency: str, amount: int) -> str:
@@ -56,18 +56,19 @@ def pre_checkout_error(code: str, user_id: int, currency: str, amount: int) -> s
     return ""
 
 
-class PaymentMismatch(Exception):
-    pass
-
-
 def apply_payment(code: str, user_id: int, currency: str, amount: int, charge_id: str) -> Order:
-    """The money has been taken. Telegram may report it more than once."""
+    """The money has been taken. Telegram may report it more than once.
+
+    A mismatch means money came in and there is nothing to give for it: a person must look.
+    """
     order = Order.objects.filter(code=code, method=Order.Method.STARS).first()
     if order is None or order.user_id != user_id or (currency, amount) != (CURRENCY, order.price):
-        raise PaymentMismatch(f"payment {charge_id} does not match order {code}")
+        logger.error("Payment %s does not match order %s", charge_id, code)
+        raise Refusal("mismatch")
     order = mark_paid(code, charge_id)
     if order.external_id != charge_id:
-        raise PaymentMismatch(f"order {code} is already paid by another charge")
+        logger.error("Payment %s is a second one for order %s", charge_id, code)
+        raise Refusal("mismatch")
     return order
 
 
@@ -87,12 +88,12 @@ def refund(code: str) -> Order:
     # If the answer is lost, the order stays in "refunding" and can be retried.
     if not settings.EMULATOR:
         try:
-            telegram.call(
+            bot_api.call(
                 "refundStarPayment",
                 user_id=order.user_id,
                 telegram_payment_charge_id=order.external_id,
             )
-        except telegram.TelegramError as error:
+        except bot_api.TelegramError as error:
             if "CHARGE_ALREADY_REFUNDED" not in str(error):
                 raise
     return mark_refunded(code)

@@ -1,6 +1,7 @@
 from django.db import transaction
 from django.utils import timezone
 
+from config.errors import Refusal
 from ledger.models import Entry
 from ledger.services import post_entry
 from shop.models import Order, Product
@@ -9,25 +10,17 @@ from users.models import CustomUser
 NANO = 10**9
 
 
-class ShopError(Exception):
-    """The buyer can fix this. The code is translated in the app."""
-
-    def __init__(self, code: str):
-        super().__init__(code)
-        self.code = code
-
-
 def price_of(product: Product, method: str) -> int:
     if method == Order.Method.TON:
-        # A second guard for the rule in Product.clean: digital goods never go for TON.
+        # A second guard for the constraint of Product: digital goods never go for TON.
         if product.kind != Product.Kind.PHYSICAL or not product.price_ton:
-            raise ShopError("method_not_allowed")
+            raise Refusal("method_not_allowed")
         return int(product.price_ton * NANO)
     if product.kind == Product.Kind.PHYSICAL:
-        raise ShopError("method_not_allowed")
+        raise Refusal("method_not_allowed")
     price = product.price_stars if method == Order.Method.STARS else product.price_coins
     if not price:
-        raise ShopError("method_not_allowed")
+        raise Refusal("method_not_allowed")
     return price
 
 
@@ -35,12 +28,16 @@ def price_of(product: Product, method: str) -> int:
 def create_order(user_id: int, product: Product, method: str, delivery: str = "") -> Order:
     price = price_of(product, method)
     if product.kind == Product.Kind.PHYSICAL and not delivery.strip():
-        raise ShopError("delivery_required")
+        raise Refusal("delivery_required")
 
     # Locks the buyer, so two taps cannot buy a one per person item twice.
     CustomUser.objects.select_for_update().get(pk=user_id)
-    if product.once and owns(user_id, product):
-        raise ShopError("already_owned")
+    if product.once:
+        if owns(user_id, product):
+            raise Refusal("already_owned")
+        # Two open invoices for one item could both be paid.
+        if method == Order.Method.STARS and (order := find_open_invoice(user_id, product, price)):
+            return order
 
     order = Order.objects.create(
         user_id=user_id,
@@ -58,6 +55,20 @@ def create_order(user_id: int, product: Product, method: str, delivery: str = ""
 
 def owns(user_id: int, product: Product) -> bool:
     return Order.objects.filter(user_id=user_id, product=product, status=Order.Status.PAID).exists()
+
+
+def find_open_invoice(user_id: int, product: Product, price: int) -> Order | None:
+    return (
+        Order.objects.select_related("product")
+        .filter(
+            user_id=user_id,
+            product=product,
+            price=price,
+            method=Order.Method.STARS,
+            status=Order.Status.PENDING,
+        )
+        .first()
+    )
 
 
 @transaction.atomic

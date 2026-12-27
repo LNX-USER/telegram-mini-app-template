@@ -6,9 +6,9 @@ from ledger.models import Entry
 from ledger.services import post_entry
 from shop.models import Order
 from shop.services import stars
-from shop.services.telegram import TelegramError
+from telegram.bot_api import TelegramError
 
-from .test_orders import ShopTestCase
+from .base import ShopTestCase
 
 BOT = {"X-Bot-Secret": "s3cret"}
 
@@ -17,7 +17,7 @@ BOT = {"X-Bot-Secret": "s3cret"}
 class StarsTest(ShopTestCase):
     def setUp(self):
         super().setUp()
-        with mock.patch("shop.services.telegram.call", return_value="https://t.me/$x") as call:
+        with mock.patch("telegram.bot_api.call", return_value="https://t.me/$x") as call:
             answer = self.buy("coins-100", "stars").json()
         self.invoice = call.call_args.kwargs
         self.link = answer["invoice_link"]
@@ -56,13 +56,25 @@ class StarsTest(ShopTestCase):
                 self.assertEqual(self.bot("payments", self.payment | change).status_code, 409)
         self.assertEqual(self.balance(), 0)
 
+    def test_a_second_charge_for_one_order_is_reported(self):
+        self.bot("payments", self.payment)
+        with self.assertLogs("shop.services.stars", "ERROR"):
+            response = self.bot("payments", self.payment | {"charge_id": "charge-2"})
+        self.assertEqual((response.status_code, response.json()["code"]), (409, "mismatch"))
+        self.assertEqual(self.balance(), 100)
+
+    def test_a_silent_telegram_asks_to_try_later(self):
+        with mock.patch("telegram.bot_api.call", side_effect=TelegramError("timeout")):
+            response = self.buy("coins-100", "stars")
+        self.assertEqual((response.status_code, response.json()["code"]), (503, "try_later"))
+
     def test_payments_need_the_bot_secret(self):
         response = self.client.post("/api/bot/payments/", self.payment, "application/json")
         self.assertEqual(response.status_code, 403)
 
     def test_refund_returns_stars_and_takes_coins(self):
         self.bot("payments", self.payment)
-        with mock.patch("shop.services.telegram.call") as call:
+        with mock.patch("telegram.bot_api.call") as call:
             stars.refund(self.code)
         call.assert_called_once_with(
             "refundStarPayment", user_id=1, telegram_payment_charge_id="charge-1"
@@ -78,14 +90,14 @@ class StarsTest(ShopTestCase):
     def test_a_refund_with_a_lost_answer_can_be_retried(self):
         self.bot("payments", self.payment)
         with (
-            mock.patch("shop.services.telegram.call", side_effect=TelegramError("timeout")),
+            mock.patch("telegram.bot_api.call", side_effect=TelegramError("timeout")),
             self.assertRaises(TelegramError),
         ):
             stars.refund(self.code)
         self.assertEqual((Order.objects.get().status, self.balance()), ("refunding", 100))
 
         done = TelegramError("Bad Request: CHARGE_ALREADY_REFUNDED")
-        with mock.patch("shop.services.telegram.call", side_effect=done):
+        with mock.patch("telegram.bot_api.call", side_effect=done):
             stars.refund(self.code)
         self.assertEqual((Order.objects.get().status, self.balance()), ("refunded", 0))
 

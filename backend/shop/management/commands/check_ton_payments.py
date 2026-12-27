@@ -21,5 +21,5 @@ class Command(BaseCommand):
         )
         try:
             self.stdout.write(f"Settled: {settle_orders(list(orders))}")
-        except ChainUnavailable as error:
-            self.stderr.write(f"TON network is unavailable: {error}")
+        except ChainUnavailable:
+            self.stderr.write("The TON network does not answer, the next run will try again.")

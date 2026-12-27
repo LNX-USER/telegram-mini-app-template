@@ -1,9 +1,10 @@
 from django.contrib import admin, messages
 from unfold.admin import ModelAdmin
 
+from telegram.bot_api import TelegramError
+
 from .models import Order, Product
 from .services import stars
-from .services.telegram import TelegramError
 
 
 @admin.register(Product)
@@ -27,7 +28,6 @@ class OrderAdmin(ModelAdmin):
     list_display = ("code", "user", "product", "method", "price", "status", "created_at")
     list_filter = ("status", "method", "created_at")
     search_fields = ("code", "external_id", "user__telegram_id", "user__username")
-    list_select_related = ("user", "product")
     actions = ["refund_stars"]
 
     def has_add_permission(self, request):

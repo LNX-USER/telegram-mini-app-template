@@ -116,8 +116,9 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework_simplejwt.authentication.JWTAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
-    # Checking the chain calls an outside service, so one person cannot do it nonstop.
-    "DEFAULT_THROTTLE_RATES": {"chain": "30/min"},
+    # Counted per user in each server process, so the real limit is a few times higher.
+    "DEFAULT_THROTTLE_RATES": {"checkout": "20/min"},
+    "EXCEPTION_HANDLER": "config.handlers.api_error",
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
 

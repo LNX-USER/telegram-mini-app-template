@@ -22,12 +22,14 @@ class ProductSerializer(serializers.ModelSerializer):
             "price_ton",
             "owned",
         )
+        # "4.5", not "4.500000000".
+        extra_kwargs = {"price_ton": {"normalize_output": True}}
 
     def get_title(self, product) -> str:
-        return product.title_ru if self.context["language"] == "ru" else product.title_en
+        return product.words(self.context["language"])[0]
 
     def get_text(self, product) -> str:
-        return product.text_ru if self.context["language"] == "ru" else product.text_en
+        return product.words(self.context["language"])[1]
 
     def get_owned(self, product) -> bool:
         return product.once and product.pk in self.context["paid"]
@@ -60,6 +62,12 @@ class CheckoutResultSerializer(serializers.Serializer):
     order = OrderSerializer()
     invoice_link = serializers.CharField(required=False)
     transfer = TransferSerializer(required=False)
+
+
+class ManifestSerializer(serializers.Serializer):
+    url = serializers.CharField()
+    name = serializers.CharField()
+    iconUrl = serializers.CharField()
 
 
 class PreCheckoutSerializer(serializers.Serializer):

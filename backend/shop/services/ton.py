@@ -9,7 +9,9 @@ import logging
 
 import httpx
 from django.conf import settings
+from django.core.cache import cache
 
+from config.errors import TryLater
 from shop.models import Order
 
 from .orders import mark_paid
@@ -19,11 +21,13 @@ logger = logging.getLogger(__name__)
 HOSTS = {"mainnet": "https://toncenter.com", "testnet": "https://testnet.toncenter.com"}
 # Transfers come from the network in order, a small overlap covers clock drift.
 OVERLAP_SECONDS = 600
+# The app asks about its order often, the free API of the chain allows little.
+CHECK_EVERY_SECONDS = 5
 PAGE = 1000
 MAX_PAGES = 20
 
 
-class ChainUnavailable(Exception):
+class ChainUnavailable(TryLater):
     pass
 
 
@@ -69,8 +73,32 @@ def fetch_transfers(since: int) -> list[dict]:
             if len(rows) < PAGE:
                 break
     except (httpx.HTTPError, KeyError, ValueError) as error:
-        raise ChainUnavailable(type(error).__name__) from error
+        logger.warning("TON check failed: %s", type(error).__name__)
+        raise ChainUnavailable from error
     return messages
+
+
+def refresh(order: Order) -> Order:
+    """The order after a look at the chain, if there is a reason to look."""
+    waiting = order.method == Order.Method.TON and order.status == Order.Status.PENDING
+    if (
+        waiting
+        and settings.TON_WALLET
+        and cache.add(f"ton-check:{order.code}", True, CHECK_EVERY_SECONDS)
+    ):
+        settle_orders([order])
+        order.refresh_from_db()
+    return order
+
+
+def transfer_for(order: Order) -> dict[str, str]:
+    """What TON Connect needs to send the payment."""
+    return {
+        "address": settings.TON_WALLET,
+        "network": settings.TON_NETWORK,
+        "amount": str(order.price),
+        "payload": comment_payload(order.code),
+    }
 
 
 def settle_orders(orders: list[Order]) -> int:
