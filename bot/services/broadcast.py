@@ -4,19 +4,19 @@ import asyncio
 import logging
 import time
 import uuid
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Awaitable, Callable
 
-import aiohttp
 from aiogram import Bot
 from aiogram.exceptions import (
     TelegramBadRequest,
     TelegramForbiddenError,
     TelegramRetryAfter,
 )
-from aiogram.types import FSInputFile, InlineKeyboardButton, InlineKeyboardMarkup
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
-from config import BACKEND_URL, BACKEND_USER_IDS_PATH, BROADCAST_CONCURRENCY, BROADCAST_PROGRESS_EVERY
+from config import BROADCAST_CONCURRENCY, WEB_APP_URL
+from services.backend import backend
 
 logger = logging.getLogger(__name__)
 
@@ -29,7 +29,6 @@ class BroadcastResult:
     total: int
     sent: int = 0
     failed: int = 0
-    cancelled: bool = False
 
 
 @dataclass
@@ -38,34 +37,20 @@ class BroadcastMessage:
 
     text: str
     image_file_id: str | None = None
-    image_path: str | None = None
     btn_text: str | None = None
     btn_url: str | None = None
 
     def build_markup(self) -> InlineKeyboardMarkup | None:
         if not self.btn_text or not self.btn_url:
             return None
-        return InlineKeyboardMarkup(
-            inline_keyboard=[
-                [InlineKeyboardButton(text=self.btn_text, url=self.btn_url)]
-            ]
+        # The app must open inside Telegram: a plain link would open a browser.
+        target = (
+            {"web_app": WebAppInfo(url=self.btn_url)}
+            if self.btn_url == WEB_APP_URL
+            else {"url": self.btn_url}
         )
-
-
-def _build_url(path: str) -> str:
-    return f"{BACKEND_URL}{path if path.startswith('/') else f'/{path}'}"
-
-
-async def fetch_user_ids() -> list[int]:
-    url = _build_url(BACKEND_USER_IDS_PATH)
-    async with aiohttp.ClientSession(
-        timeout=aiohttp.ClientTimeout(total=60)
-    ) as session:
-        async with session.get(url) as resp:
-            if resp.status != 200:
-                raise RuntimeError(f"Failed to fetch user IDs: HTTP {resp.status}")
-            data = await resp.json(content_type=None)
-            return data.get("user_ids", [])
+        button = InlineKeyboardButton(text=self.btn_text, **target)
+        return InlineKeyboardMarkup(inline_keyboard=[[button]])
 
 
 async def _send_one(
@@ -97,15 +82,6 @@ async def _send_one(
                         caption=msg.text,
                         reply_markup=markup,
                     )
-                elif msg.image_path:
-                    sent = await bot.send_photo(
-                        chat_id=user_id,
-                        photo=FSInputFile(msg.image_path),
-                        caption=msg.text,
-                        reply_markup=markup,
-                    )
-                    if not msg.image_file_id and sent.photo:
-                        msg.image_file_id = sent.photo[-1].file_id
                 else:
                     await bot.send_message(
                         chat_id=user_id,
@@ -152,7 +128,7 @@ async def run_broadcast(
     run_id = str(uuid.uuid4())
     logger.info("Broadcast %s started", run_id)
 
-    user_ids = await fetch_user_ids()
+    user_ids = await backend.user_ids()
     total = len(user_ids)
     result = BroadcastResult(run_id=run_id, total=total)
     sent_ids: set[int] = set()
@@ -162,15 +138,12 @@ async def run_broadcast(
 
     chunk_size = 1_000
     for chunk_start in range(0, total, chunk_size):
-        chunk = user_ids[chunk_start: chunk_start + chunk_size]
-        tasks = [
-            _send_one(bot, uid, msg, semaphore, sent_ids, result)
-            for uid in chunk
-        ]
+        chunk = user_ids[chunk_start : chunk_start + chunk_size]
+        tasks = [_send_one(bot, uid, msg, semaphore, sent_ids, result) for uid in chunk]
         await asyncio.gather(*tasks)
 
         processed = chunk_start + len(chunk)
-        if progress_cb and processed % BROADCAST_PROGRESS_EVERY < chunk_size:
+        if progress_cb and processed < total:
             elapsed = int(time.monotonic() - start_time)
             await progress_cb(result.sent, result.failed, total, elapsed)
 

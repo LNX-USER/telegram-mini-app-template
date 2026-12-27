@@ -9,13 +9,13 @@ from aiogram.types import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     Message,
-    WebAppInfo,
 )
 
-from config import BROADCAST_DEFAULT_BUTTON_TEXT, WEB_APP_URL
+from config import WEB_APP_URL
 from middlewares.admin_auth import admin_filter, is_admin
 from services.broadcast import BroadcastMessage, run_broadcast
 from states.broadcast import BroadcastStates
+from texts import text as phrase
 
 logger = logging.getLogger(__name__)
 router = Router()
@@ -102,7 +102,7 @@ async def step_btn_text(message: Message, state: FSMContext) -> None:
 
     if text.lower() in ("/skip", "skip"):
         await state.update_data(
-            btn_text=BROADCAST_DEFAULT_BUTTON_TEXT,
+            btn_text=phrase("open", None),
             btn_url=None,
             use_webapp=True,
         )
@@ -112,9 +112,7 @@ async def step_btn_text(message: Message, state: FSMContext) -> None:
     await state.update_data(btn_text=text, use_webapp=False)
     await state.set_state(BroadcastStates.waiting_btn_url)
     await message.answer(
-        "<b>Step 4 - Button URL</b>\n\n"
-        "Send an HTTPS URL.\n"
-        "Use /skip to open the Mini App.",
+        "<b>Step 4 - Button URL</b>\n\nSend an HTTPS URL.\nUse /skip to open the Mini App.",
         parse_mode="HTML",
     )
 
@@ -174,18 +172,7 @@ def _build_broadcast_message(data: dict) -> BroadcastMessage:
 
 async def _send_broadcast_msg_to(bot: Bot, chat_id: int, msg: BroadcastMessage) -> None:
     """Send one preview message to a specific chat."""
-    markup = None
-    if msg.btn_text and msg.btn_url:
-        button = (
-            InlineKeyboardButton(
-                text=msg.btn_text,
-                web_app=WebAppInfo(url=msg.btn_url),
-            )
-            if msg.btn_url == WEB_APP_URL
-            else InlineKeyboardButton(text=msg.btn_text, url=msg.btn_url)
-        )
-        markup = InlineKeyboardMarkup(inline_keyboard=[[button]])
-
+    markup = msg.build_markup()
     if msg.image_file_id:
         await bot.send_photo(
             chat_id,
