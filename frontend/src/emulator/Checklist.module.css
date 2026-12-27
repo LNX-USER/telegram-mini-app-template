@@ -1,0 +1,47 @@
+.lead {
+  margin: 0.75rem 0 1.25rem;
+}
+
+.task {
+  display: flex;
+  gap: 0.875rem;
+  padding: 0.7rem 0;
+  border-top: 2px solid var(--floor);
+}
+
+.task p {
+  font-weight: 600;
+}
+
+.task code {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.task .hint {
+  font-size: var(--text-small);
+  font-weight: 400;
+}
+
+.hint a {
+  color: var(--link);
+  text-decoration: underline;
+}
+
+.box {
+  display: grid;
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 2px solid var(--muted);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: #11204a;
+  place-items: center;
+}
+
+.done .box {
+  border-color: var(--gold);
+  background: var(--gold);
+}

@@ -1,0 +1,13 @@
+.settings {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.settings h2 {
+  margin-bottom: 0.5rem;
+}
+
+.settings p {
+  color: var(--muted);
+  font-size: var(--text-small);
+}

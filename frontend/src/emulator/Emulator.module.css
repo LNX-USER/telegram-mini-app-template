@@ -1,0 +1,96 @@
+/* The settings, the phone, the tasks. */
+.emulator {
+  display: grid;
+  grid-template-columns: minmax(18rem, 25rem) auto minmax(20rem, 25rem);
+  justify-content: center;
+  gap: clamp(2rem, 4vw, 5rem);
+  height: 100dvh;
+  padding: 0 2rem;
+}
+
+.panel {
+  display: contents;
+}
+
+.panel > * {
+  padding: 2.5rem 0.25rem;
+  overflow-y: auto;
+}
+
+.panel > :last-child {
+  order: -1;
+}
+
+.toggle {
+  display: none;
+}
+
+.phone {
+  align-self: center;
+  width: 24.5rem;
+  height: min(52rem, calc(100dvh - 3rem));
+  border: 0.75rem solid #101b3b;
+  border-radius: 3rem;
+  box-shadow: 0 0.5rem 0 var(--board-edge);
+}
+
+[data-theme='dark'] .phone {
+  border-color: #34498c;
+}
+
+@media (width < 80rem) {
+  .emulator {
+    grid-template-columns: auto minmax(20rem, 30rem);
+  }
+
+  .panel {
+    display: block;
+    overflow-y: auto;
+  }
+
+  .panel > * {
+    overflow-y: visible;
+  }
+}
+
+@media (width < 56rem) {
+  .emulator {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: 0;
+  }
+
+  .toggle {
+    display: block;
+    flex: none;
+    min-height: 2.75rem;
+    border: 0;
+    background: #101b3b;
+    color: #fff;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .phone {
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .panel {
+    position: fixed;
+    inset: 2.75rem 0 0;
+    display: none;
+    padding: 0 1.25rem;
+    background: var(--field);
+  }
+
+  .panel.open {
+    display: block;
+  }
+}
