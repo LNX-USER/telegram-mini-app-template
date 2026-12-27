@@ -1,7 +1,5 @@
 import aiohttp
 
-from config import BACKEND_URL, BOT_SECRET
-
 
 class BackendUnavailable(Exception):
     """No answer or a server error. The same request can be sent again."""
@@ -14,7 +12,7 @@ class BackendRefused(Exception):
 class Backend:
     """The only way the bot talks to the API."""
 
-    def __init__(self, url: str = BACKEND_URL, secret: str = BOT_SECRET):
+    def __init__(self, url: str, secret: str):
         self._url = f"{url}/api/bot/"
         self._headers = {"X-Bot-Secret": secret}
         self._session: aiohttp.ClientSession | None = None
@@ -65,6 +63,3 @@ class Backend:
         data = {"code": code, "user_id": user_id, "currency": currency, "amount": amount}
         # Telegram waits for an answer for 10 seconds.
         return (await self.request("POST", "pre-checkout/", data, timeout=7))["error"]
-
-
-backend = Backend()

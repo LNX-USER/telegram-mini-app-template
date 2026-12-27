@@ -12,11 +12,16 @@ logger = logging.getLogger(__name__)
 router = Router()
 
 
+def open_app(language: str | None) -> InlineKeyboardButton | None:
+    if not WEB_APP_URL:
+        return None
+    return InlineKeyboardButton(text=text("open", language), web_app=WebAppInfo(url=WEB_APP_URL))
+
+
 def keyboard(language: str | None) -> InlineKeyboardMarkup | None:
     rows = []
-    if WEB_APP_URL:
-        app = WebAppInfo(url=WEB_APP_URL)
-        rows.append([InlineKeyboardButton(text=text("open", language), web_app=app)])
+    if button := open_app(language):
+        rows.append([button])
     if COMMUNITY_URL:
         rows.append([InlineKeyboardButton(text=text("community", language), url=COMMUNITY_URL)])
     return InlineKeyboardMarkup(inline_keyboard=rows) if rows else None

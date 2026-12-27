@@ -1,4 +1,4 @@
-"""Everything the bot says to users. Admin messages stay in English."""
+"""Everything the bot says to users. Messages for admins stay in English."""
 
 from config import APP_NAME, SUPPORT_CONTACT
 

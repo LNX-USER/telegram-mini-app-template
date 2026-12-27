@@ -23,4 +23,3 @@ SUPPORT_CONTACT = env("SUPPORT_CONTACT")
 TERMS_URL = env("TERMS_URL")
 
 ADMIN_IDS = {int(value) for value in env("ADMIN_IDS").split(",") if value.strip()}
-BROADCAST_CONCURRENCY = int(env("BROADCAST_CONCURRENCY", "20"))
