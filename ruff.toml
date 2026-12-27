@@ -1,0 +1,8 @@
+line-length = 100
+target-version = "py313"
+extend-exclude = ["migrations"]
+src = ["backend", "bot"]
+
+[lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003", "RUF012"]
