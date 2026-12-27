@@ -1,12 +1,13 @@
 from django.db import transaction
 
+from config.errors import Refusal
 from users.models import CustomUser
 
 from .models import Entry
 
 
-class NotEnoughCoins(Exception):
-    pass
+class NotEnoughCoins(Refusal):
+    default_code = "not_enough_coins"
 
 
 @transaction.atomic

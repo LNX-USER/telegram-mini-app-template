@@ -13,11 +13,16 @@ class EntryPagination(pagination.CursorPagination):
     page_size = 20
     ordering = "-id"
 
+    def encode_cursor(self, cursor):
+        """The app adds /api/ itself, so `next` is "ledger/?cursor=...", not a full link."""
+        return super().encode_cursor(cursor).partition("/api/")[2]
+
 
 class EntryListView(generics.ListAPIView):
     serializer_class = EntrySerializer
     pagination_class = EntryPagination
+    # The schema reads the model from here.
     queryset = Entry.objects.none()
 
     def get_queryset(self):
-        return Entry.objects.filter(user=self.request.user.pk)
+        return Entry.objects.filter(user=self.request.user)

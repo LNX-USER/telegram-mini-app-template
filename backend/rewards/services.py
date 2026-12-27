@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 
 from django.utils import timezone
 
+from config.errors import Refusal
 from ledger.models import Entry
 from ledger.services import post_entry
 
@@ -24,8 +25,8 @@ PRIZES = (
 )
 
 
-class AlreadyClaimed(Exception):
-    pass
+class AlreadyClaimed(Refusal):
+    default_code = "already_claimed"
 
 
 def draw() -> Prize:
