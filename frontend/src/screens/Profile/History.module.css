@@ -1,0 +1,29 @@
+.history {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-top: 2px solid var(--floor);
+}
+
+.line time {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.plus,
+.minus {
+  font: 900 var(--text-number) / 1 var(--display);
+  white-space: nowrap;
+}
+
+.plus {
+  color: var(--link);
+}

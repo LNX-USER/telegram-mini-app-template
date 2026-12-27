@@ -1,0 +1,17 @@
+.outside {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 1rem;
+  min-height: 100dvh;
+  padding: var(--gap);
+  text-align: center;
+}
+
+.outside a {
+  padding: 1rem 1.75rem;
+  border-radius: var(--radius);
+  background: var(--action);
+  color: var(--on-action);
+  font-weight: 650;
+}
