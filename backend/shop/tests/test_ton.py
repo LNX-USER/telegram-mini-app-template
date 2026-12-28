@@ -12,6 +12,7 @@ from django.utils import timezone
 
 from shop.models import Order
 from shop.services.ton import comment_payload
+from telegram.bot_api import Message
 
 from .base import CART, ShopTestCase
 
@@ -186,7 +187,7 @@ class TonTest(ShopTestCase):
                 "1.5 GRAM came, the price is 3.9",
             )
         ]
-        self.assertEqual(sent, [(8, report) for report in reports])
+        self.assertEqual(sent, [Message(8, report) for report in reports])
         self.assertEqual(len(logs.output), 2)
         order.refresh_from_db()
         self.assertEqual((order.status, order.wrong_transfers.count("\n")), ("pending", 2))

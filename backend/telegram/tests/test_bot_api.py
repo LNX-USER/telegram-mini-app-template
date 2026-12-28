@@ -34,7 +34,7 @@ class BotApiTest(SimpleTestCase):
             bot_api.call("sendMessage")
 
     def send(self):
-        bot_api.send_messages([(chat_id, "Hello") for chat_id in range(5)])
+        bot_api.send_messages([bot_api.Message(chat_id, "Hello") for chat_id in range(5)])
 
     def test_messages_do_not_hold_the_request(self):
         telegram_answers = threading.Event()
@@ -70,6 +70,18 @@ class BotApiTest(SimpleTestCase):
             self.send()
             bot_api.background.submit(int).result()
         self.assertEqual(network.call_count, 5)
+
+    def test_a_refused_picture_leaves_the_words(self):
+        refusal = httpx.Response(400, json={"ok": False, "description": "WEBPAGE_MEDIA_EMPTY"})
+        ok = httpx.Response(200, json={"ok": True, "result": {}})
+        message = bot_api.Message(1, "Hello", picture="https://shop.example/art/delivered.jpg")
+        with (
+            self.answer(side_effect=[refusal, ok]) as network,
+            self.assertLogs("telegram.bot_api", "WARNING"),
+        ):
+            bot_api.send_messages([message])
+            bot_api.background.submit(int).result()
+        self.assertEqual(network.call_count, 2)
 
     def test_the_token_is_never_logged(self):
         log = io.StringIO()

@@ -84,7 +84,7 @@ class ShopTestCase(TestCase):
 
     @contextmanager
     def messages(self):
-        """Collects what the bot sends after the commit, as (chat, text)."""
+        """Collects what the bot sends after the commit, as they are."""
         sent = []
         with (
             mock.patch(

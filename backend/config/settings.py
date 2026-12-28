@@ -12,6 +12,8 @@ DEBUG = env_bool("DJANGO_DEBUG")
 SECRET_KEY = env("SECRET_KEY", "local-development-key-do-not-use-online" if DEBUG else "")
 TELEGRAM_BOT_TOKEN = env("TELEGRAM_BOT_TOKEN")
 BOT_SECRET = env("BOT_SECRET")
+# Buttons and pictures in the messages of the bot lead here. Empty leaves them out.
+WEB_APP_URL = env("WEB_APP_URL").rstrip("/")
 APP_NAME = env("APP_NAME", "Corner Coffee")
 
 # The emulator signs users in without Telegram, so it exists only on a
