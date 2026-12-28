@@ -1,5 +1,6 @@
 import type { AppConfig } from '@api/types';
 import { useResource } from '@api/useResource';
+import { Poster } from '@components/Poster/Poster';
 import { useMessages } from '@i18n/messages';
 
 import styles from './Outside.module.css';
@@ -15,12 +16,11 @@ export function Outside() {
   }
   return (
     <main className={styles.outside}>
-      <img src="/chest.webp" alt="" width={240} height={240} />
-      <h1>{outside.title}</h1>
-      <p>{outside.text}</p>
-      {config?.bot_username && (
-        <a href={`https://t.me/${config.bot_username}`}>{outside.button}</a>
-      )}
+      <Poster title={outside.title} text={outside.text} art="order">
+        {config?.bot_username && (
+          <a href={`https://t.me/${config.bot_username}`}>{outside.button}</a>
+        )}
+      </Poster>
     </main>
   );
 }

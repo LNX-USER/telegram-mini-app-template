@@ -1,44 +1,49 @@
 import { useEffect } from 'react';
 
-import type { Product } from '@api/types';
-import { useResource } from '@api/useResource';
-import { Coin } from '@components/Coin/Coin';
-import { CountUp } from '@components/CountUp/CountUp';
+import { Avatar } from '@components/Avatar/Avatar';
+import { MethodMark } from '@components/MethodMark/MethodMark';
+import { Top } from '@components/Top/Top';
+import { useMessages, useNumber } from '@i18n/messages';
 import { useSession } from '@session/context';
+import { useMoney } from '@session/useMoney';
+import { useFrame } from '@telegram/hooks';
 
-import { Avatar } from './Avatar';
-import { History } from './History';
 import { Invite } from './Invite';
 import { LanguageSwitch } from './LanguageSwitch';
+import { Orders } from './Orders';
 import styles from './Profile.module.css';
 
-/** The one product that shows up outside the shop. */
-const CROWN = 'crown';
-
 export function Profile() {
-  const { user, refreshUser } = useSession();
-  const { data: products } = useResource<Product[]>('products/');
-  const crowned = products?.some(({ slug, owned }) => slug === CROWN && owned) ?? false;
+  const { profile } = useMessages();
+  const format = useNumber();
+  const money = useMoney();
+  const { user, refresh } = useSession();
+  const { bonuses } = user;
 
-  // A refund or a friend may have changed the balance since the last answer.
-  useEffect(() => void refreshUser(), [refreshUser]);
+  useFrame('field');
+  // A refund or a friend may have changed the bonuses since the last answer.
+  useEffect(() => void refresh(), [refresh]);
 
   return (
-    <div className={styles.profile}>
-      <header className={styles.header}>
-        <Avatar user={user} crowned={crowned} />
-        <div className={styles.about}>
+    <>
+      <Top>
+        <div className={styles.header}>
           <h1>{user.first_name || user.username}</h1>
-          <p className={styles.balance}>
-            <Coin />
-            <CountUp value={user.balance} />
+          <Avatar user={user} />
+        </div>
+        <div className={styles.bonuses}>
+          <MethodMark method="bonuses" />
+          <p>
+            {profile.bonuses(bonuses, format(bonuses))}
+            {bonuses > 0 && <small>{profile.worth(money(bonuses))}</small>}
           </p>
         </div>
-      </header>
+      </Top>
+      <Orders />
       <Invite />
-      <LanguageSwitch />
-      {/* Every change of the balance is a new line, so the list starts over. */}
-      <History key={user.balance} />
-    </div>
+      <section className={styles.section}>
+        <LanguageSwitch />
+      </section>
+    </>
   );
 }

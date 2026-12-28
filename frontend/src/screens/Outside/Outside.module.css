@@ -1,17 +1,16 @@
 .outside {
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 1rem;
-  min-height: 100dvh;
-  padding: var(--gap);
-  text-align: center;
+  display: flex;
+  height: 100dvh;
 }
 
 .outside a {
-  padding: 1rem 1.75rem;
+  display: grid;
+  min-height: 3.375rem;
+  padding: 0.5rem 1.625rem;
   border-radius: var(--radius);
-  background: var(--action);
-  color: var(--on-action);
-  font-weight: 650;
+  background: var(--button);
+  color: var(--on-button);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  place-items: center;
 }

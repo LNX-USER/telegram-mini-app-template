@@ -1,20 +1,27 @@
 import { Button } from '@components/Button/Button';
-import { useMessages } from '@i18n/messages';
+import { useMessages, useNumber } from '@i18n/messages';
 import { useSession } from '@session/context';
+import { useMoney } from '@session/useMoney';
 import { share } from '@telegram/webApp';
 
 import styles from './Profile.module.css';
 
 export function Invite() {
   const { profile } = useMessages();
+  const format = useNumber();
+  const money = useMoney();
   const { user, config } = useSession();
-  if (!config.bot_username) return null;
+  const { bot_username, invite_bonus } = config;
+  if (!bot_username) return null;
 
-  const link = `https://t.me/${config.bot_username}?startapp=ref_${user.referral_code}`;
+  const link = `https://t.me/${bot_username}?startapp=ref_${user.referral_code}`;
   return (
     <section className={styles.invite}>
-      <Button onClick={() => share(link, profile.inviteText)}>{profile.invite}</Button>
-      <p>{profile.inviteHint}</p>
+      <h2>{profile.invite}</h2>
+      <p>{profile.inviteHint(format(invite_bonus), money(invite_bonus))}</p>
+      <Button look="quiet" onClick={() => share(link, profile.inviteText)}>
+        {profile.inviteButton}
+      </Button>
     </section>
   );
 }
