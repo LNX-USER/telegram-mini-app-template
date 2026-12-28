@@ -65,4 +65,17 @@ jobs:
         run: |
           docker compose up --build --wait
           curl --fail --silent http://localhost:5173/api/config/ | grep '"emulator":true'
-      - run: docker build --target web .
+          docker compose down --volumes
+      - name: The server setup works
+        env:
+          DOMAIN: localhost
+          SECRET_KEY: only-for-this-check
+          BOT_SECRET: only-for-this-check
+          POSTGRES_PASSWORD: only-for-this-check
+          TELEGRAM_BOT_TOKEN: "1:only-for-this-check"
+        run: |
+          docker compose -f compose.prod.yml up --build --wait db migrate api web || true
+          curl --insecure --fail --silent --retry 10 --retry-all-errors https://localhost/api/config/
+          test "$(curl -ks -o /dev/null -w '%{http_code}' https://localhost/api/me/)" = 401
+          test "$(curl -ks -o /dev/null -w '%{http_code}' https://localhost/api/bot/users/ids/)" = 404
+          docker compose -f compose.prod.yml logs migrate api web
