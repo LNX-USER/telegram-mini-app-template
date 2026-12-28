@@ -48,8 +48,9 @@ Imports go one way: `telegram` and `config.errors`, then `users`, `ledger`, `sho
 - **TON.** The order fixes the amount in TON by the rate of that moment, rounded up to 0.01. The app sends a transfer with the order code as its comment. The server finds the transfer on the chain. The amount holds for one hour. A later or smaller transfer does not pay, `ADMIN_IDS` hear about it once.
 - **Bonuses.** One bonus is one cent. They pay for a whole order, which comes back already paid. The inviter gets `INVITE_BONUS` when a friend's first card or TON order is paid.
 - **Orders.** `pending`, `paid`, then `refunding` and `refunded` if the money goes back. Paid goods also have a step: being made, on the way, delivered. The admin moves it with the actions of the order list. Digital products have no step.
-- **Messages.** The bot writes to the buyer about a paid order and each new step, in their language. `ADMIN_IDS` hear about every paid order. A background thread sends them, so a slow Telegram holds nobody up. In the emulator the messages show in its log.
+- **Messages.** The bot writes to the buyer about a paid order and each new step, in their language. `ADMIN_IDS` hear about every paid order. A background thread sends them, so a slow Telegram holds nobody up. In the emulator the messages show in its log. The words are HTML, `text()` escapes the values.
 - **Cache.** On a server it is a table in the database, common for all processes: login tries, limits, the TON rate. The `migrate` service makes it with `createcachetable`.
+- **Full screen.** Phones open the app on the full screen, computers in a window, see `start()` in `src/telegram/webApp.ts`.
 - **Errors.** Every error is JSON with a `code`. The app translates it.
 
 ## Rules

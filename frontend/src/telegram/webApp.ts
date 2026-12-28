@@ -6,9 +6,11 @@ export interface WebApp {
   initData: string;
   initDataUnsafe: { user?: { id: number; language_code?: string } };
   colorScheme: 'light' | 'dark';
+  platform: string;
   isVersionAtLeast(version: string): boolean;
   ready(): void;
   expand(): void;
+  requestFullscreen(): void;
   disableVerticalSwipes(): void;
   setHeaderColor(color: string): void;
   setBackgroundColor(color: string): void;
@@ -84,9 +86,13 @@ export function share(url: string, text: string) {
   webApp.openTelegramLink(`https://t.me/share/url?${query}`);
 }
 
+const PHONES = ['ios', 'android', 'android_x'];
+
 export function start() {
   webApp.ready();
   webApp.expand();
+  // On a computer the app stays a window, a phone screen would look stretched there.
+  if (supports('8.0') && PHONES.includes(webApp.platform)) webApp.requestFullscreen();
   // Without this a swipe down inside a list closes the whole app.
   if (supports('7.7')) webApp.disableVerticalSwipes();
 }

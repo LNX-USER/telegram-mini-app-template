@@ -33,6 +33,7 @@ export function useFrame(header: Surface, page: Surface = 'paper') {
   const theme = useTheme();
   useEffect(() => {
     paintFrame(token(`--${header}`), token(`--${page}`));
+    document.documentElement.style.setProperty('--header', `var(--${header})`);
   }, [header, page, theme]);
 }
 
