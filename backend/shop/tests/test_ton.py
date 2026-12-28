@@ -1,4 +1,5 @@
 import base64
+from datetime import timedelta
 from io import StringIO
 from unittest import mock
 
@@ -6,6 +7,7 @@ import httpx
 from django.core.cache import cache
 from django.core.management import call_command
 from django.test import SimpleTestCase, override_settings
+from django.utils import timezone
 
 from shop.models import Order
 from shop.services.ton import comment_payload
@@ -32,27 +34,48 @@ class CommentPayloadTest(SimpleTestCase):
 class TonTest(ShopTestCase):
     def setUp(self):
         super().setUp()
-        answer = self.buy("tee", "ton", delivery="Ann, 1 Main St").json()
+        answer = self.order_tee()
         self.transfer = answer["transfer"]
         self.code = answer["order"]["code"]
 
-    def network(self, *messages, status=200):
-        request = httpx.Request("GET", "https://testnet.toncenter.com")
-        answer = httpx.Response(status, request=request, json={"messages": list(messages)})
-        return mock.patch("shop.services.ton.httpx.get", return_value=answer)
+    def order_tee(self):
+        return self.buy("tee", "ton", delivery="Ann, 1 Main St").json()
 
-    def check(self, *messages, **answer):
+    def network(self, *transactions, status=200):
+        def get(url, params, **options):
+            rows = transactions[params["offset"] : params["offset"] + params["limit"]]
+            request = httpx.Request("GET", url)
+            return httpx.Response(status, request=request, json={"transactions": rows})
+
+        return mock.patch("shop.services.ton.httpx.get", side_effect=get)
+
+    def look(self, code):
+        return self.api.get(f"/api/orders/{code}/")
+
+    def check(self, *transactions, **answer):
         cache.clear()
-        with self.network(*messages, **answer):
-            return self.api.get(f"/api/orders/{self.code}/")
+        with self.network(*transactions, **answer):
+            return self.look(self.code)
 
-    def message(self, **change):
+    def run_command(self, *transactions):
+        with self.network(*transactions) as network:
+            call_command("check_ton_payments", stdout=StringIO())
+        return network
+
+    def transaction(self, code=None, tx_hash="tx1", description=None, **message):
+        """The fields we read, as toncenter names them."""
+        comment = {"@type": "text_comment", "comment": code or self.code}
         return {
-            "value": str(int(4.5 * NANO)),
-            "bounced": False,
-            "in_msg_tx_hash": "tx1",
-            "message_content": {"decoded": {"type": "text_comment", "comment": self.code}},
-        } | change
+            "hash": tx_hash,
+            "description": {"type": "ord", "aborted": False} | (description or {}),
+            "in_msg": {
+                "value": str(int(4.5 * NANO)),
+                "bounce": False,
+                "bounced": False,
+                "message_content": {"decoded": comment},
+            }
+            | message,
+        }
 
     def test_asks_for_the_right_transfer(self):
         self.assertEqual(self.transfer["address"], "UQshop")
@@ -60,37 +83,74 @@ class TonTest(ShopTestCase):
         self.assertIn(self.code.encode(), base64.b64decode(self.transfer["payload"]))
 
     def test_an_arrived_transfer_pays_the_order(self):
-        self.assertEqual(self.check(self.message()).json()["status"], "paid")
+        self.assertEqual(self.check(self.transaction()).json()["status"], "paid")
         self.assertEqual(Order.objects.get().external_id, "tx1")
 
+    def test_a_transfer_that_went_back_to_the_buyer_does_not_pay(self):
+        sent_back = {"aborted": True, "bounce": {"type": "ok"}}
+        answer = self.check(self.transaction(bounce=True, description=sent_back))
+        self.assertEqual(answer.json()["status"], "pending")
+
+    def test_money_that_stays_on_a_wallet_without_code_pays(self):
+        skipped = {"aborted": True, "compute_ph": {"skipped": True, "reason": "no_state"}}
+        answer = self.check(self.transaction(description=skipped))
+        self.assertEqual(answer.json()["status"], "paid")
+
     def test_wrong_transfers_do_not_pay(self):
-        other = {"decoded": {"comment": "someone else"}}
         for change in (
             {"value": "1"},
+            {"value": None},
             {"bounced": True},
-            {"in_msg_tx_hash": None},
-            {"message_content": other},
+            {"message_content": {"decoded": {"comment": "someone else"}}},
+            {"message_content": {"decoded": None}},
             {"message_content": None},
         ):
             with self.subTest(change):
-                status = self.check(self.message(**change)).json()["status"]
+                status = self.check(self.transaction(**change)).json()["status"]
                 self.assertEqual(status, "pending")
+
+    def test_a_transaction_without_a_message_does_not_pay(self):
+        answer = self.check(self.transaction() | {"in_msg": None})
+        self.assertEqual(answer.json()["status"], "pending")
+
+    def test_finds_a_transfer_behind_the_first_page(self):
+        others = [self.transaction("other", f"tx-{number}") for number in range(4)]
+        with mock.patch("shop.services.ton.PAGE", 2):
+            answer = self.check(*others, self.transaction())
+        self.assertEqual(answer.json()["status"], "paid")
 
     def test_a_silent_network_is_not_a_failed_payment(self):
         response = self.check(status=500)
         self.assertEqual((response.status_code, response.json()["code"]), (503, "try_later"))
         self.assertEqual(Order.objects.get().status, "pending")
 
-    def test_impatient_polling_does_not_reach_the_network(self):
+    def test_impatient_buyers_together_ask_the_network_once(self):
+        other = self.order_tee()["order"]["code"]
         with self.network() as network:
-            for _ in range(5):
-                self.assertEqual(self.api.get(f"/api/orders/{self.code}/").status_code, 200)
+            for code in (self.code, other) * 3:
+                self.assertEqual(self.look(code).status_code, 200)
         network.assert_called_once()
 
+    def test_one_look_settles_the_orders_of_all_buyers(self):
+        other = self.order_tee()["order"]["code"]
+        self.check(self.transaction(), self.transaction(other, "tx2"))
+        paid = Order.objects.filter(status="paid").values_list("code", flat=True)
+        self.assertEqual(set(paid), {self.code, other})
+
     def test_finds_the_payment_of_a_buyer_who_closed_the_app(self):
-        with self.network(self.message()):
-            call_command("check_ton_payments", stdout=StringIO())
+        self.run_command(self.transaction())
         self.assertEqual(Order.objects.get().status, "paid")
+
+    def test_the_network_is_left_alone_when_nobody_waits(self):
+        self.run_command(self.transaction())
+        self.run_command().assert_not_called()
+
+    def test_an_order_is_looked_for_during_three_days(self):
+        for age, status in ((4, "pending"), (2, "paid")):
+            Order.objects.update(created_at=timezone.now() - timedelta(days=age))
+            self.run_command(self.transaction())
+            with self.subTest(days=age):
+                self.assertEqual(Order.objects.get().status, status)
 
     def test_a_wallet_can_read_who_asks_for_money(self):
         with self.settings(APP_NAME="Chest"):

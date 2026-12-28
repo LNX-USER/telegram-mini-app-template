@@ -6,10 +6,13 @@ trusts the app that it was sent: it looks for the transfer on the chain.
 
 import base64
 import logging
+from datetime import timedelta
 
 import httpx
 from django.conf import settings
 from django.core.cache import cache
+from django.db.models import QuerySet
+from django.utils import timezone
 
 from config.errors import TryLater
 from shop.models import Order
@@ -23,6 +26,8 @@ HOSTS = {"mainnet": "https://toncenter.com", "testnet": "https://testnet.toncent
 OVERLAP_SECONDS = 600
 # The app asks about its order often, the free API of the chain allows little.
 CHECK_EVERY_SECONDS = 5
+# After this time an unpaid order is given up.
+WAIT = timedelta(days=3)
 PAGE = 1000
 MAX_PAGES = 20
 
@@ -42,82 +47,88 @@ def comment_payload(text: str) -> str:
     return base64.b64encode(header + cell).decode()
 
 
-def comment_of(message: dict) -> str:
-    content = message.get("message_content") or {}
-    return ((content.get("decoded") or {}).get("comment") or "").strip()
+def fetch_transactions(since: int) -> list[dict]:
+    """What happened on our wallet since the given time.
 
-
-def fetch_transfers(since: int) -> list[dict]:
-    """Incoming transfers to our wallet since the given time."""
+    https://docs.ton.org/ecosystem/api/toncenter/v3/blockchain-data/get-transactions
+    """
     headers = {"X-API-Key": settings.TONCENTER_API_KEY} if settings.TONCENTER_API_KEY else {}
-    params = {
-        "destination": settings.TON_WALLET,
-        "direction": "in",
-        "exclude_externals": "true",
-        "start_utime": since,
-        "limit": PAGE,
-        "sort": "desc",
-    }
-    messages: list[dict] = []
+    params = {"account": settings.TON_WALLET, "start_utime": since, "limit": PAGE, "sort": "desc"}
+    transactions: list[dict] = []
     try:
         for page in range(MAX_PAGES):
             response = httpx.get(
-                f"{HOSTS[settings.TON_NETWORK]}/api/v3/messages",
+                f"{HOSTS[settings.TON_NETWORK]}/api/v3/transactions",
                 params=params | {"offset": page * PAGE},
                 headers=headers,
                 timeout=10,
             )
             response.raise_for_status()
-            rows = response.json()["messages"]
-            messages += rows
+            rows = response.json()["transactions"]
+            transactions += rows
             if len(rows) < PAGE:
                 break
     except (httpx.HTTPError, KeyError, ValueError) as error:
         logger.warning("TON check failed: %s", type(error).__name__)
         raise ChainUnavailable from error
-    return messages
+    return transactions
+
+
+def received(transaction: dict) -> tuple[str, int]:
+    """The comment and the nanotons that stayed on our wallet."""
+    message = transaction.get("in_msg") or {}
+    # A bounce phase means the money went back to the buyer. "aborted" alone does not:
+    # a wallet without code aborts every transfer and still keeps the money.
+    if transaction["description"].get("bounce") or message.get("bounced"):
+        return "", 0
+    content = message.get("message_content") or {}
+    comment = (content.get("decoded") or {}).get("comment") or ""
+    return comment.strip(), int(message.get("value") or 0)
+
+
+def waiting_orders() -> QuerySet[Order]:
+    return Order.objects.filter(
+        method=Order.Method.TON,
+        status=Order.Status.PENDING,
+        created_at__gte=timezone.now() - WAIT,
+    )
+
+
+def settle_orders() -> int:
+    """Mark the orders whose transfer has arrived. Returns how many."""
+    waiting = {order.code: order for order in waiting_orders()}
+    if not waiting:
+        return 0
+    since = int(min(order.created_at for order in waiting.values()).timestamp()) - OVERLAP_SECONDS
+    settled = 0
+    for transaction in fetch_transactions(since):
+        code, amount = received(transaction)
+        order = waiting.get(code)
+        if order is None:
+            continue
+        if amount < order.price:
+            logger.warning("Order %s: the transfer is smaller than the price", code)
+            continue
+        del waiting[code]
+        mark_paid(code, transaction["hash"])
+        settled += 1
+    return settled
 
 
 def refresh(order: Order) -> Order:
     """The order after a look at the chain, if there is a reason to look."""
     waiting = order.method == Order.Method.TON and order.status == Order.Status.PENDING
-    if (
-        waiting
-        and settings.TON_WALLET
-        and cache.add(f"ton-check:{order.code}", True, CHECK_EVERY_SECONDS)
-    ):
-        settle_orders([order])
+    # One key for all buyers: the limit of the network is for all of them together.
+    if waiting and settings.TON_WALLET and cache.add("ton-check", True, CHECK_EVERY_SECONDS):
+        settle_orders()
         order.refresh_from_db()
     return order
 
 
 def transfer_for(order: Order) -> dict[str, str]:
-    """What TON Connect needs to send the payment."""
     return {
         "address": settings.TON_WALLET,
         "network": settings.TON_NETWORK,
         "amount": str(order.price),
         "payload": comment_payload(order.code),
     }
-
-
-def settle_orders(orders: list[Order]) -> int:
-    """Mark the orders whose transfer has arrived. Returns how many."""
-    if not orders:
-        return 0
-    waiting = {order.code: order for order in orders}
-    since = int(min(order.created_at for order in orders).timestamp()) - OVERLAP_SECONDS
-    settled = 0
-    for message in fetch_transfers(since):
-        comment = comment_of(message)
-        order = waiting.get(comment)
-        # A transfer is final only when our wallet has a transaction for it.
-        if order is None or message.get("bounced") or not message.get("in_msg_tx_hash"):
-            continue
-        if int(message.get("value") or 0) < order.price:
-            logger.warning("Order %s: the transfer is smaller than the price", order.code)
-            continue
-        del waiting[comment]
-        mark_paid(order.code, message["in_msg_tx_hash"])
-        settled += 1
-    return settled
