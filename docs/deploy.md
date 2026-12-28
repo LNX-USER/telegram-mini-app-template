@@ -107,7 +107,7 @@ docker compose -f compose.prod.yml up -d
 
 ## Orders
 
-`ADMIN_IDS` get a message from the bot about every paid order, with the items, the address and the comment. Each of them must press `/start` in the bot first.
+`ADMIN_IDS` get a message from the bot about every paid order, with the items, the address and the comment. Each of them must press `/start` in the bot first. While Telegram does not answer, messages are not repeated, the log says how many were lost. The orders themselves are always in the admin.
 
 Orders are in the admin, Orders. A paid order of goods starts as being made. Move it with the actions "Step: on the way" and "Step: delivered", the buyer gets a message each time.
 
@@ -130,12 +130,12 @@ The inviter gets `INVITE_BONUS` once per friend, when the friend's first order b
 - The rate comes from tonapi.io. While there is no rate, TON is not offered.
 - To rehearse without money, set `TON_NETWORK=testnet` and use a testnet wallet.
 - `TONCENTER_API_KEY` raises the request limit. The key is free, from @tonapibot.
-- The server looks for the transfer on the chain by the code in its comment. If the buyer closes the app, the `ton` container finds the payment within minutes. An order waits for three days.
-- A transfer smaller than the price does not pay the order. The log says which one, return it by hand.
+- The server looks for the transfer on the chain by the code in its comment. If the buyer closes the app, the `ton` container finds the payment within minutes. It looks for a transfer for three days.
+- The price in TON holds for one hour after the checkout. A transfer that comes later, or is smaller than the price, does not pay the order. `ADMIN_IDS` get one message about it, and the order in the admin lists it under "Wrong transfers". Return the money by hand.
 
 ## What is closed from outside
 
 - Only ports 80 and 443 are open. Postgres and the API are reachable inside Docker only.
 - `/api/bot/` answers 404 to the internet. The bot calls it inside Docker with `BOT_SECRET`.
 - The emulator and the API docs do not exist on a server.
-- `/admin/` is open to everyone who knows the password. After five wrong tries it locks for 15 minutes for that address. Choose a long password.
+- `/admin/` is open to everyone who knows the password. After five wrong tries in a row an account locks for 15 minutes for that address. Choose a long password.

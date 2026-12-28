@@ -98,6 +98,6 @@ Digital goods are sold for Stars only. Cards, TON and bonuses are for things you
 | The bot complains about a conflict | The same token runs somewhere else. One bot, one copy |
 | No card at checkout | `PROVIDER_TOKEN` is empty |
 | No TON at checkout | `TON_WALLET` is empty, or there is no rate for your `CURRENCY`. The log of the API tells |
-| No message about an order | That account has never pressed `/start` in the bot |
+| No message about an order | That account has never pressed `/start` in the bot, or Telegram did not answer. The log of the API tells |
 
 Next: [put it on a server](deploy.md).

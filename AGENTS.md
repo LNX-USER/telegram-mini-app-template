@@ -42,13 +42,14 @@ Imports go one way: `telegram` and `config.errors`, then `users`, `ledger`, `sho
 ## How it works
 
 - **Sign in.** The app sends `Authorization: tma <initData>` with every request. The server checks Telegram's signature and finds or creates the user. There are no tokens to store. `request.user` is the Telegram user. Init data works for 24 hours.
-- **Checkout.** `POST /api/orders/` takes slugs, quantities and a method. Prices come from the database, goods are counted in cents. Goods need an address. A digital product is bought alone, one copy.
+- **Checkout.** `POST /api/orders/` takes slugs, quantities, a method and a `key`, a UUID that the app makes for one attempt to buy. A retry with the same key returns the same order and never charges twice. Prices come from the database, goods are counted in cents. Goods need an address. A digital product is bought alone, one copy.
 - **Card.** The answer has a Telegram invoice link, made with `PROVIDER_TOKEN`. Telegram asks the bot, the bot asks the API. After the payment the bot writes it to a file and sends it to the API until the API confirms.
 - **Stars.** The same invoice path, in Stars, for digital products only.
-- **TON.** The order fixes the amount in TON by the rate of that moment, rounded up to 0.01. The app sends a transfer with the order code as its comment. The server finds the transfer on the chain.
+- **TON.** The order fixes the amount in TON by the rate of that moment, rounded up to 0.01. The app sends a transfer with the order code as its comment. The server finds the transfer on the chain. The amount holds for one hour. A later or smaller transfer does not pay, `ADMIN_IDS` hear about it once.
 - **Bonuses.** One bonus is one cent. They pay for a whole order, which comes back already paid. The inviter gets `INVITE_BONUS` when a friend's first card or TON order is paid.
 - **Orders.** `pending`, `paid`, then `refunding` and `refunded` if the money goes back. Paid goods also have a step: being made, on the way, delivered. The admin moves it with the actions of the order list. Digital products have no step.
-- **Messages.** The bot writes to the buyer about a paid order and each new step, in their language. `ADMIN_IDS` hear about every paid order. In the emulator the messages show in its log.
+- **Messages.** The bot writes to the buyer about a paid order and each new step, in their language. `ADMIN_IDS` hear about every paid order. A background thread sends them, so a slow Telegram holds nobody up. In the emulator the messages show in its log.
+- **Cache.** On a server it is a table in the database, common for all processes: login tries, limits, the TON rate. The `migrate` service makes it with `createcachetable`.
 - **Errors.** Every error is JSON with a `code`. The app translates it.
 
 ## Rules
@@ -56,7 +57,7 @@ Imports go one way: `telegram` and `config.errors`, then `users`, `ledger`, `sho
 1. Digital goods are sold for Stars only. Goods are paid by card, TON or bonuses. Telegram bans bots for selling digital things any other way, so the database and the checkout refuse it.
 2. Balances change only through `post_entry(user_id, amount, kind, key)`. The key names the event, such as `order:<code>`. The same key never pays twice.
 3. Never trust the app about money. The price comes from the product, the payment from Telegram or the chain.
-4. No network calls inside `transaction.atomic()`, send messages with `transaction.on_commit`. Lock the order first, then the user.
+4. No network calls inside `transaction.atomic()`, send messages with `send_messages` in `transaction.on_commit`. Lock the order first, then the user.
 5. A new endpoint is closed by default. Open it only with `OpenView`, for the bot use `BotView`.
 6. Never log init data, the bot token, `PROVIDER_TOKEN` or `BOT_SECRET`.
 7. Only `src/telegram/webApp.ts` reads `window.Telegram`. Only `src/api/client.ts` calls `fetch`.
