@@ -1,4 +1,4 @@
-"""Payments in TON for physical goods.
+"""Payments in TON for goods.
 
 The app sends a transfer with the order code as its comment. The server never
 trusts the app that it was sent: it looks for the transfer on the chain.
@@ -7,6 +7,7 @@ trusts the app that it was sent: it looks for the transfer on the chain.
 import base64
 import logging
 from datetime import timedelta
+from decimal import ROUND_UP, Decimal
 
 import httpx
 from django.conf import settings
@@ -14,10 +15,11 @@ from django.core.cache import cache
 from django.db.models import QuerySet
 from django.utils import timezone
 
-from config.errors import TryLater
+from config.errors import Refusal, TryLater
 from shop.models import Order
 
-from .orders import mark_paid
+from .orders import mark_paid, with_items
+from .ton_rate import ton_rate
 
 logger = logging.getLogger(__name__)
 
@@ -30,10 +32,23 @@ CHECK_EVERY_SECONDS = 5
 WAIT = timedelta(days=3)
 PAGE = 1000
 MAX_PAGES = 20
+NANO = 10**9
 
 
 class ChainUnavailable(TryLater):
     pass
+
+
+def amount_for(total: int) -> Decimal:
+    """The price in TON for a total in cents, rounded up to 0.01 TON."""
+    rate = ton_rate()
+    if rate is None:
+        raise Refusal("method_not_allowed")
+    return (Decimal(total) / 100 / rate).quantize(Decimal("0.01"), ROUND_UP)
+
+
+def nanotons(order: Order) -> int:
+    return int(order.ton_amount * NANO)
 
 
 def comment_payload(text: str) -> str:
@@ -106,7 +121,7 @@ def settle_orders() -> int:
         order = waiting.get(code)
         if order is None:
             continue
-        if amount < order.price:
+        if amount < nanotons(order):
             logger.warning("Order %s: the transfer is smaller than the price", code)
             continue
         del waiting[code]
@@ -121,7 +136,7 @@ def refresh(order: Order) -> Order:
     # One key for all buyers: the limit of the network is for all of them together.
     if waiting and settings.TON_WALLET and cache.add("ton-check", True, CHECK_EVERY_SECONDS):
         settle_orders()
-        order.refresh_from_db()
+        return with_items(Order.objects.filter(pk=order.pk)).get()
     return order
 
 
@@ -129,6 +144,6 @@ def transfer_for(order: Order) -> dict[str, str]:
     return {
         "address": settings.TON_WALLET,
         "network": settings.TON_NETWORK,
-        "amount": str(order.price),
+        "amount": str(nanotons(order)),
         "payload": comment_payload(order.code),
     }

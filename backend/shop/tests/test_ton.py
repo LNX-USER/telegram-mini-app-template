@@ -1,5 +1,6 @@
 import base64
 from datetime import timedelta
+from decimal import Decimal
 from io import StringIO
 from unittest import mock
 
@@ -12,9 +13,7 @@ from django.utils import timezone
 from shop.models import Order
 from shop.services.ton import comment_payload
 
-from .base import ShopTestCase
-
-NANO = 10**9
+from .base import CART, ShopTestCase
 
 
 class CommentPayloadTest(SimpleTestCase):
@@ -34,12 +33,19 @@ class CommentPayloadTest(SimpleTestCase):
 class TonTest(ShopTestCase):
     def setUp(self):
         super().setUp()
-        answer = self.order_tee()
+        # 12.40 for 3.18 a piece is 3.8993..., the shop rounds up.
+        rate = mock.patch("shop.services.ton.ton_rate", return_value=Decimal("3.18"))
+        self.rate = rate.start()
+        self.addCleanup(rate.stop)
+        offered = mock.patch("shop.services.checkout.ton_rate", self.rate)
+        offered.start()
+        self.addCleanup(offered.stop)
+        answer = self.order_coffee()
         self.transfer = answer["transfer"]
         self.code = answer["order"]["code"]
 
-    def order_tee(self):
-        return self.buy("tee", "ton", delivery="Ann, 1 Main St").json()
+    def order_coffee(self):
+        return self.buy(CART, "ton").json()
 
     def network(self, *transactions, status=200):
         def get(url, params, **options):
@@ -49,13 +55,13 @@ class TonTest(ShopTestCase):
 
         return mock.patch("shop.services.ton.httpx.get", side_effect=get)
 
-    def look(self, code):
+    def ask(self, code):
         return self.api.get(f"/api/orders/{code}/")
 
     def check(self, *transactions, **answer):
         cache.clear()
         with self.network(*transactions, **answer):
-            return self.look(self.code)
+            return self.ask(self.code)
 
     def run_command(self, *transactions):
         with self.network(*transactions) as network:
@@ -69,7 +75,7 @@ class TonTest(ShopTestCase):
             "hash": tx_hash,
             "description": {"type": "ord", "aborted": False} | (description or {}),
             "in_msg": {
-                "value": str(int(4.5 * NANO)),
+                "value": str(3_900_000_000),
                 "bounce": False,
                 "bounced": False,
                 "message_content": {"decoded": comment},
@@ -79,8 +85,17 @@ class TonTest(ShopTestCase):
 
     def test_asks_for_the_right_transfer(self):
         self.assertEqual(self.transfer["address"], "UQshop")
-        self.assertEqual(self.transfer["amount"], "4500000000")
+        self.assertEqual(self.transfer["amount"], "3900000000")
         self.assertIn(self.code.encode(), base64.b64decode(self.transfer["payload"]))
+
+    def test_the_amount_is_fixed_in_the_order(self):
+        self.rate.return_value = Decimal("1")
+        self.assertEqual(self.check(self.transaction()).json()["ton_amount"], "3.9")
+        self.assertEqual(Order.objects.get().status, "paid")
+
+    def test_no_rate_means_no_ton(self):
+        self.rate.return_value = None
+        self.assertRefused(self.buy(CART, "ton"), "method_not_allowed")
 
     def test_an_arrived_transfer_pays_the_order(self):
         self.assertEqual(self.check(self.transaction()).json()["status"], "paid")
@@ -98,7 +113,7 @@ class TonTest(ShopTestCase):
 
     def test_wrong_transfers_do_not_pay(self):
         for change in (
-            {"value": "1"},
+            {"value": "3899999999"},
             {"value": None},
             {"bounced": True},
             {"message_content": {"decoded": {"comment": "someone else"}}},
@@ -125,14 +140,14 @@ class TonTest(ShopTestCase):
         self.assertEqual(Order.objects.get().status, "pending")
 
     def test_impatient_buyers_together_ask_the_network_once(self):
-        other = self.order_tee()["order"]["code"]
+        other = self.order_coffee()["order"]["code"]
         with self.network() as network:
             for code in (self.code, other) * 3:
-                self.assertEqual(self.look(code).status_code, 200)
+                self.assertEqual(self.ask(code).status_code, 200)
         network.assert_called_once()
 
     def test_one_look_settles_the_orders_of_all_buyers(self):
-        other = self.order_tee()["order"]["code"]
+        other = self.order_coffee()["order"]["code"]
         self.check(self.transaction(), self.transaction(other, "tx2"))
         paid = Order.objects.filter(status="paid").values_list("code", flat=True)
         self.assertEqual(set(paid), {self.code, other})
@@ -153,13 +168,13 @@ class TonTest(ShopTestCase):
                 self.assertEqual(Order.objects.get().status, status)
 
     def test_a_wallet_can_read_who_asks_for_money(self):
-        with self.settings(APP_NAME="Chest"):
+        with self.settings(APP_NAME="Corner Coffee"):
             response = self.client.get("/api/tonconnect-manifest.json", secure=True)
         self.assertEqual(
             response.json(),
             {
                 "url": "https://testserver",
-                "name": "Chest",
+                "name": "Corner Coffee",
                 "iconUrl": "https://testserver/icon.png",
             },
         )
