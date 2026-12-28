@@ -8,6 +8,7 @@ export default defineConfig({
   // The aliases live in tsconfig.app.json, so editors, tsc and Vite agree.
   resolve: { tsconfigPaths: true },
   server: {
+    allowedHosts: ['.trycloudflare.com'],
     // Django checks the Host header, so it must see the address of the browser.
     proxy: Object.fromEntries(
       ['/api', '/admin', '/static'].map((path) => [path, { target: backend }]),
