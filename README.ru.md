@@ -7,6 +7,8 @@
 
 Рабочее мини-приложение для Telegram: API на Django, приложение на React и бот на aiogram. Это кофейня, в которой вход, оплата и админка уже готовы. С тебя идея.
 
+Попробовать в Telegram: [@cornercoffeebot](https://t.me/cornercoffeebot). Это демо, настоящих оплат в нём нет.
+
 [English version](README.md)
 
 ## Запуск

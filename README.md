@@ -7,6 +7,8 @@
 
 A working Telegram Mini App with a Django API, a React app and an aiogram bot: a coffee shop with sign in, payments and an admin that are already done, you turn it into your idea.
 
+Try it in Telegram: [@cornercoffeebot](https://t.me/cornercoffeebot). It is a demo, so no real payments are taken.
+
 [Русская версия](README.ru.md)
 
 ## Start
