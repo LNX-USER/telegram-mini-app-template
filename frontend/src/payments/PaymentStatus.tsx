@@ -1,15 +1,15 @@
 import { Icon } from '@components/Icon/Icon';
 import { errorText, type Messages, useMessages } from '@i18n/messages';
-import type { PaymentStep } from '@shop/usePayment';
 
 import styles from './PaymentStatus.module.css';
+import type { PaymentStep } from './usePayment';
 
 const TEXTS: Record<PaymentStep, (t: Messages, error: unknown) => string | null> = {
   choosing: () => null,
-  waiting: (t) => t.shop.waiting,
-  paid: (t) => t.shop.paid,
-  pending: (t) => t.shop.pending,
-  cancelled: (t) => t.shop.cancelled,
+  waiting: (t) => t.payment.waiting,
+  paid: (t) => t.payment.paid,
+  pending: (t) => t.payment.pending,
+  cancelled: (t) => t.payment.cancelled,
   failed: (t) => t.errors.payment_failed,
   refused: errorText,
 };

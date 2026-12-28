@@ -3,10 +3,10 @@ import { Board } from '@components/Board/Board';
 import { Button } from '@components/Button/Button';
 import { Sheet } from '@components/Sheet/Sheet';
 import { useMessages } from '@i18n/messages';
-import { usePayment } from '@shop/usePayment';
+import { PaymentForm } from '@payments/PaymentForm';
+import { PaymentStatus } from '@payments/PaymentStatus';
+import { usePayment } from '@payments/usePayment';
 
-import { PaymentForm } from './PaymentForm';
-import { PaymentStatus } from './PaymentStatus';
 import styles from './ProductSheet.module.css';
 
 interface Props {

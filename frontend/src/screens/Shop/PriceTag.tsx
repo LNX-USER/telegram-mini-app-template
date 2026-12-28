@@ -1,7 +1,7 @@
 import type { Product } from '@api/types';
 import { useMessages, useNumber } from '@i18n/messages';
-import { MethodIcon } from '@shop/MethodIcon';
-import { pricesOf } from '@shop/prices';
+import { MethodIcon } from '@payments/MethodIcon';
+import { pricesOf } from '@payments/prices';
 
 import styles from './PriceTag.module.css';
 

@@ -13,9 +13,9 @@
       "@chest/*": ["./src/chest/*"],
       "@components/*": ["./src/components/*"],
       "@i18n/*": ["./src/i18n/*"],
+      "@payments/*": ["./src/payments/*"],
       "@screens/*": ["./src/screens/*"],
       "@session/*": ["./src/session/*"],
-      "@shop/*": ["./src/shop/*"],
       "@telegram/*": ["./src/telegram/*"]
     },
     "strict": true,

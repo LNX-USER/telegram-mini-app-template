@@ -3,10 +3,10 @@ import { useState } from 'react';
 import type { Method, Product } from '@api/types';
 import { Button } from '@components/Button/Button';
 import { useMessages, useNumber } from '@i18n/messages';
-import { MethodIcon } from '@shop/MethodIcon';
-import { type Price, pricesOf } from '@shop/prices';
 
+import { MethodIcon } from './MethodIcon';
 import styles from './PaymentForm.module.css';
+import { type Price, pricesOf } from './prices';
 
 interface Props {
   product: Product;
@@ -15,27 +15,27 @@ interface Props {
 }
 
 export function PaymentForm({ product, busy, onPay }: Props) {
-  const { shop } = useMessages();
+  const { payment } = useMessages();
   const format = useNumber();
   const [delivery, setDelivery] = useState('');
   const physical = product.kind === 'physical';
 
   const labels: Record<Method, (price: Price) => string> = {
-    stars: ({ amount }) => shop.payStars(amount),
-    coins: ({ amount }) => shop.payCoins(amount),
-    ton: ({ amount }) => shop.payTon(format(amount)),
+    stars: ({ amount }) => payment.payStars(amount),
+    coins: ({ amount }) => payment.payCoins(amount),
+    ton: ({ amount }) => payment.payTon(format(amount)),
   };
 
   return (
     <div className={styles.form}>
       {physical && (
         <label className={styles.delivery}>
-          {shop.delivery}
+          {payment.delivery}
           <textarea
             rows={2}
             maxLength={500}
             autoComplete="shipping street-address"
-            placeholder={shop.deliveryHint}
+            placeholder={payment.deliveryHint}
             value={delivery}
             disabled={busy}
             onChange={(event) => setDelivery(event.target.value)}

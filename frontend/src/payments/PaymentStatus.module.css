@@ -10,7 +10,7 @@
 
 .paid {
   background: var(--gold);
-  color: #11204a;
+  color: var(--on-gold);
 }
 
 .failed,

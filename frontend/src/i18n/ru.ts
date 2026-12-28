@@ -19,6 +19,8 @@ export const ru: Messages = {
     title: 'Магазин',
     empty: 'Пока ничего не продаётся. Добавь товары в админке.',
     owned: 'Твоё',
+  },
+  payment: {
     payStars: (n) => `Оплатить ${n} Stars`,
     payCoins: (n) => `Отдать ${n} ${coins(n)}`,
     payTon: (price) => `Оплатить ${price} TON`,

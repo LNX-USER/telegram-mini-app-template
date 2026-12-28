@@ -1,4 +1,4 @@
-import { CHAIN, TonConnectUI } from '@tonconnect/ui';
+import { CHAIN, TonConnectUI, UserRejectsError } from '@tonconnect/ui';
 
 import type { Transfer } from '@api/types';
 
@@ -22,7 +22,7 @@ async function connect(tonConnect: TonConnectUI): Promise<boolean> {
   });
 }
 
-/** Asks the wallet to pay. False when the user refused. */
+/** Asks the wallet to pay. False only when the user surely did not. */
 export async function sendTransfer(transfer: Transfer): Promise<boolean> {
   const tonConnect = connector();
   if (!(await connect(tonConnect))) return false;
@@ -34,8 +34,9 @@ export async function sendTransfer(transfer: Transfer): Promise<boolean> {
         { address: transfer.address, amount: transfer.amount, payload: transfer.payload },
       ],
     });
-    return true;
-  } catch {
-    return false;
+  } catch (error) {
+    // After any other error the money may still be on its way: the server will tell.
+    if (error instanceof UserRejectsError) return false;
   }
+  return true;
 }

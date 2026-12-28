@@ -16,6 +16,8 @@ export const en = {
     title: 'Shop',
     empty: 'Nothing is for sale yet. Add products in the admin panel.',
     owned: 'Yours',
+  },
+  payment: {
     payStars: (n: number) => `Pay ${n} Stars`,
     payCoins: (n: number) => `Pay ${n} ${coins(n)}`,
     payTon: (price: string) => `Pay ${price} TON`,
