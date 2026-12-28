@@ -1,20 +1,38 @@
-from io import StringIO
+from decimal import Decimal
 
 from django.core.cache import cache
-from django.core.management import call_command
-from django.test import TestCase, override_settings
+from django.test import TestCase
 from rest_framework.test import APIClient
 
+from shop.models import Product
 from users.models import CustomUser
 
 
+def add_products():
+    """One of each kind, and a second coin pack."""
+    products = (
+        {
+            "slug": "coins-100",
+            "kind": "coins",
+            "title_en": "100 coins",
+            "title_ru": "100 монет",
+            "coins": 100,
+            "price_stars": 50,
+        },
+        {"slug": "coins-600", "kind": "coins", "coins": 600, "price_stars": 250},
+        {"slug": "crown", "kind": "item", "price_coins": 300, "price_stars": 150, "once": True},
+        {"slug": "tee", "kind": "physical", "price_ton": Decimal("4.5")},
+    )
+    for position, fields in enumerate(products):
+        Product.objects.create(position=position, **fields)
+
+
 class ShopTestCase(TestCase):
-    """The demo products and one buyer without coins."""
+    """The products above and one buyer without coins."""
 
     @classmethod
     def setUpTestData(cls):
-        with override_settings(EMULATOR=False):
-            call_command("demo", stdout=StringIO())
+        add_products()
         cls.user = CustomUser.objects.create_user(1)
 
     def setUp(self):
