@@ -33,6 +33,11 @@ class SettingsTest(SimpleTestCase):
         self.assertEqual(self.emulator(DJANGO_DEBUG="1", TELEGRAM_BOT_TOKEN="1:x"), "False")
         self.assertEqual(self.emulator(**READY), "False")
 
+    def test_the_processes_of_a_server_share_the_cache(self):
+        name = "CACHES['default']['BACKEND']"
+        self.assertTrue(self.setting(name, **READY).endswith("DatabaseCache"))
+        self.assertTrue(self.setting(name, DJANGO_DEBUG="1").endswith("LocMemCache"))
+
     def test_a_real_bot_never_opens_the_database_of_the_emulator(self):
         name = "DATABASES['default']['NAME']"
         emulator = self.setting(name, DJANGO_DEBUG="1")

@@ -67,7 +67,7 @@ class ErrorsTest(TestCase):
     def test_a_form_error_names_the_fields(self):
         response = self.api.post("/api/orders/", {"method": "cash"}, format="json")
         self.assertEqual(self.error(response), (400, "invalid"))
-        self.assertEqual(set(response.json()["fields"]), {"items", "method"})
+        self.assertEqual(set(response.json()["fields"]), {"key", "items", "method"})
 
     def test_a_zero_byte_is_a_form_error(self):
         order = {"items": [{"slug": "a\0", "quantity": 1}], "method": "stars"}

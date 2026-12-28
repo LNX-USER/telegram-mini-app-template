@@ -38,7 +38,7 @@ services:
 
   migrate:
     <<: *server
-    command: python manage.py migrate
+    command: sh -c "python manage.py migrate && python manage.py createcachetable"
     restart: on-failure:3
     depends_on:
       db: { condition: service_healthy }

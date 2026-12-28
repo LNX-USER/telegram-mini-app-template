@@ -114,6 +114,17 @@ else:
         }
     }
 
+if not DEBUG:
+    # Login tries, limits and the TON rate are common for all processes of the server.
+    # `manage.py createcachetable` makes the table.
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+            "LOCATION": "cache",
+            "OPTIONS": {"MAX_ENTRIES": 10_000},
+        }
+    }
+
 AUTH_USER_MODEL = "users.CustomUser"
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": f"django.contrib.auth.password_validation.{name}"}
@@ -126,7 +137,6 @@ REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
-    # Counted per user in each server process, so the real limit is a few times higher.
     "DEFAULT_THROTTLE_RATES": {"checkout": "20/min"},
     "EXCEPTION_HANDLER": "config.handlers.api_error",
 }
