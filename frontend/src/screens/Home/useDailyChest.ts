@@ -8,7 +8,7 @@ import { haptic } from '@telegram/webApp';
 
 const PRIZE_ON_SCREEN_MS = 2200;
 
-type Step = 'ready' | 'opening' | 'won' | 'empty';
+export type Step = 'ready' | 'opening' | 'won' | 'empty';
 
 export function useDailyChest(play: (rarity: Rarity) => Promise<void> | undefined) {
   const { setBalance } = useSession();
@@ -43,7 +43,7 @@ export function useDailyChest(play: (rarity: Rarity) => Promise<void> | undefine
     nextAt: prize?.next_at ?? chest.data?.next_at,
     prize,
     refusal,
-    loading: chest,
+    chest,
     open,
   };
 }

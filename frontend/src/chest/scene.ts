@@ -14,24 +14,24 @@ import {
 } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-import type { Rarity } from '@/api/types';
+import type { Rarity } from '@api/types';
 
 import { coinGeometry, createChest, gold } from './models';
 
-const COINS: Record<Rarity, number> = {
-  common: 14,
-  rare: 30,
-  epic: 60,
-  legendary: 140,
+const SHOWS: Record<Rarity, { knocks: number; coins: number }> = {
+  common: { knocks: 3, coins: 14 },
+  rare: { knocks: 3, coins: 30 },
+  epic: { knocks: 4, coins: 60 },
+  legendary: { knocks: 4, coins: 140 },
 };
-const MAX_COINS = COINS.legendary;
+const MAX_COINS = SHOWS.legendary.coins;
+const HOP_PAUSE_MS = 2700;
 const LID_OPEN = -1.95;
 const GRAVITY = 9;
 const COIN_SIZE = 0.19;
 
 type Easing = (k: number) => number;
 const linear: Easing = (k) => k;
-
 const overshoot: Easing = (k) => 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2;
 
 interface Tween {
@@ -42,12 +42,10 @@ interface Tween {
   done: () => void;
 }
 
-export interface ChestOptions {
-  /** Felt on every knock of the lid, stronger with each one. */
-  onKnock?: (strength: number) => void;
-}
-
-/** The daily chest. It only plays the show, the prize comes from the server. */
+/**
+ * The daily chest. It only plays the show, the prize comes from the server.
+ * It draws while something moves and sleeps the rest of the time, to save the battery.
+ */
 export class ChestScene {
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
@@ -64,15 +62,18 @@ export class ChestScene {
   private readonly tweens = new Set<Tween>();
   private readonly resizer: ResizeObserver;
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  private readonly options: ChestOptions;
+  private readonly onKnock: () => void;
   private frame = 0;
   private last = 0;
   private time = 0;
   private shake = 0;
-  private sleeping = false;
+  private flying = false;
+  private destroyed = false;
+  private nextHop?: ReturnType<typeof setTimeout>;
 
-  constructor(canvas: HTMLCanvasElement, options: ChestOptions = {}) {
-    this.options = options;
+  /** `onKnock` is called on every blow, to feel it in the hand. */
+  constructor(canvas: HTMLCanvasElement, onKnock: () => void) {
+    this.onKnock = onKnock;
     this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.toneMapping = NeutralToneMapping;
@@ -105,75 +106,44 @@ export class ChestScene {
     this.resizer = new ResizeObserver(() => this.resize());
     this.resizer.observe(canvas);
     this.resize();
-    document.addEventListener('visibilitychange', this.onVisibility);
-    this.onVisibility();
+    document.addEventListener('visibilitychange', this.wake);
+    canvas.addEventListener('webglcontextrestored', this.wake);
+    this.wake();
+    this.hopLater();
   }
 
   /** Shake, throw the lock off, open, and let the coins fly. */
   async open(rarity: Rarity): Promise<void> {
-    const { body, lid, lock, light } = this.chest;
-    this.sleeping = true;
-    body.position.y = 0;
-    body.rotation.z = 0;
-
-    const knocks = this.calm ? 0 : rarity === 'epic' || rarity === 'legendary' ? 4 : 3;
-    for (let i = 0; i < knocks; i++) {
-      const power = 0.03 + i * 0.022;
-      await this.tween(0.3, (_, k) => {
-        const jump = Math.sin(k * Math.PI);
-        body.position.y = jump * power * 5;
-        body.rotation.z = Math.sin(k * Math.PI * 5) * power * (1 - k);
-        lid.rotation.x = -jump * power * 2.2;
-      });
-      this.shake = 0.015 + i * 0.012;
-      this.options.onKnock?.(i);
-      await this.tween(0.2 - i * 0.04, () => {});
-    }
-
+    const { knocks, coins } = SHOWS[rarity];
+    this.stopHopping();
     if (!this.calm) {
-      await this.tween(0.4, (k) =>
-        body.scale.set(1 + 0.07 * k, 1 - 0.13 * k, 1 + 0.07 * k),
-      );
+      for (let i = 0; i < knocks; i++) await this.knock(i);
+      await this.crouch();
       this.shake = 0.12;
     }
-    this.options.onKnock?.(knocks);
-
-    const from = lock.position.clone();
-    void this.tween(1.1, (k) => {
-      lock.position.set(
-        from.x + k * 2.1,
-        from.y + 3.4 * k - 5.2 * k * k,
-        from.z + k * 1.7,
-      );
-      lock.rotation.set(k * 9, k * 4, k * 6);
-      lock.visible = k < 1;
-    });
-    this.throwCoins(COINS[rarity]);
-    await this.tween(
-      this.calm ? 0.01 : 0.55,
-      (k, raw) => {
-        const stretch = Math.sin(raw * Math.PI) * 0.14;
-        lid.rotation.x = LID_OPEN * k;
-        body.scale.set(1 - stretch / 2, 1 + stretch, 1 - stretch / 2);
-        light.intensity = 26 * Math.min(1, raw * 3);
-      },
-      overshoot,
-    );
+    this.onKnock();
+    void this.throwLock();
+    this.throwCoins(coins);
+    await this.raiseLid();
   }
 
   /** Already opened today: the lid is up and there is nothing inside. */
   showEmpty(): void {
     const { lid, lock, inside, light } = this.chest;
-    this.sleeping = true;
+    this.stopHopping();
     lid.rotation.x = LID_OPEN;
     lock.visible = false;
     light.intensity = 0;
     inside.color.set('#5a1a12');
+    this.wake();
   }
 
   destroy(): void {
+    this.destroyed = true;
     cancelAnimationFrame(this.frame);
-    document.removeEventListener('visibilitychange', this.onVisibility);
+    clearTimeout(this.nextHop);
+    document.removeEventListener('visibilitychange', this.wake);
+    this.renderer.domElement.removeEventListener('webglcontextrestored', this.wake);
     this.resizer.disconnect();
     this.scene.traverse((object) => {
       if (!(object instanceof Mesh)) return;
@@ -185,19 +155,21 @@ export class ChestScene {
     this.renderer.dispose();
   }
 
-  private readonly onVisibility = () => {
-    cancelAnimationFrame(this.frame);
-    if (document.hidden) return;
+  /** Everything that changes the picture calls this. The loop stops by itself. */
+  private readonly wake = () => {
+    if (this.frame || this.destroyed || document.hidden) return;
     this.last = performance.now();
     this.frame = requestAnimationFrame(this.loop);
   };
 
   private readonly loop = (now: number) => {
-    this.frame = requestAnimationFrame(this.loop);
+    this.frame = 0;
     const delta = Math.min(0.05, (now - this.last) / 1000);
     this.last = now;
     this.update(delta);
     this.renderer.render(this.scene, this.camera);
+    const moving = this.tweens.size > 0 || this.flying || this.shake > 0;
+    if (moving && !document.hidden) this.frame = requestAnimationFrame(this.loop);
   };
 
   private update(delta: number) {
@@ -210,15 +182,10 @@ export class ChestScene {
         tween.done();
       }
     }
-    if (!this.sleeping && !this.calm) {
-      // A small hop now and then: something inside wants out.
-      const hop = Math.max(0, Math.sin(this.time * 1.6)) ** 12;
-      this.chest.body.position.y = hop * 0.1;
-      this.chest.body.rotation.z = Math.sin(this.time * 30) * 0.02 * hop;
-    }
-    this.moveCoins(delta);
+    if (this.flying) this.moveCoins(delta);
 
     this.shake *= Math.exp(-7 * delta);
+    if (this.shake < 0.0005) this.shake = 0;
     // Far enough for the open lid to fit, also on a narrow screen.
     const distance = Math.max(10.5, 9.2 / this.camera.aspect);
     this.camera.position.set(
@@ -229,9 +196,77 @@ export class ChestScene {
     this.camera.lookAt(0, 1.6, 0);
   }
 
+  /** Jumps up and falls back with a thud, each time harder. */
+  private async knock(i: number) {
+    const { body, lid } = this.chest;
+    const power = 0.03 + i * 0.022;
+    await this.tween(0.3, (k) => {
+      const jump = Math.sin(k * Math.PI);
+      body.position.y = jump * power * 5;
+      body.rotation.z = Math.sin(k * Math.PI * 5) * power * (1 - k);
+      lid.rotation.x = -jump * power * 2.2;
+    });
+    this.shake = 0.015 + i * 0.012;
+    this.onKnock();
+    await this.tween(0.2 - i * 0.04, () => {});
+  }
+
+  private crouch() {
+    const { scale } = this.chest.body;
+    return this.tween(0.4, (k) => scale.set(1 + 0.07 * k, 1 - 0.13 * k, 1 + 0.07 * k));
+  }
+
+  private throwLock() {
+    const { lock } = this.chest;
+    const { x, y, z } = lock.position.clone();
+    return this.tween(1.1, (k) => {
+      lock.position.set(x + k * 2.1, y + 3.4 * k - 5.2 * k * k, z + k * 1.7);
+      lock.rotation.set(k * 9, k * 4, k * 6);
+      lock.visible = k < 1;
+    });
+  }
+
+  private raiseLid() {
+    const { body, lid, light } = this.chest;
+    return this.tween(
+      this.calm ? 0.01 : 0.55,
+      (k, raw) => {
+        const stretch = Math.sin(raw * Math.PI) * 0.14;
+        lid.rotation.x = LID_OPEN * k;
+        body.scale.set(1 - stretch / 2, 1 + stretch, 1 - stretch / 2);
+        light.intensity = 26 * Math.min(1, raw * 3);
+      },
+      overshoot,
+    );
+  }
+
+  private hopLater() {
+    if (!this.calm) this.nextHop = setTimeout(() => void this.hop(), HOP_PAUSE_MS);
+  }
+
+  /** A small hop now and then: something inside wants out. */
+  private async hop() {
+    const { body } = this.chest;
+    await this.tween(1.2, (k) => {
+      const height = Math.sin(k * Math.PI) ** 4;
+      body.position.y = height * 0.1;
+      body.rotation.z = Math.sin(k * 36) * 0.02 * height;
+    });
+    this.hopLater();
+  }
+
+  private stopHopping() {
+    const { body } = this.chest;
+    clearTimeout(this.nextHop);
+    this.tweens.clear();
+    body.position.y = 0;
+    body.rotation.z = 0;
+  }
+
   private tween(length: number, step: Tween['step'], easing: Easing = linear) {
     return new Promise<void>((done) => {
       this.tweens.add({ start: this.time, length, step, easing, done });
+      this.wake();
     });
   }
 
@@ -239,6 +274,7 @@ export class ChestScene {
     if (this.calm) return;
     const { random, cos, sin, PI } = Math;
     this.coins.count = count;
+    this.flying = true;
     for (const flight of this.flights) {
       const angle = random() * PI * 2;
       const reach = 0.4 + random() * 2.2;
@@ -255,6 +291,7 @@ export class ChestScene {
 
   private moveCoins(delta: number) {
     const rest = COIN_SIZE * 0.14;
+    this.flying = false;
     for (let i = 0; i < this.coins.count; i++) {
       const { position, speed, spin, turn } = this.flights[i];
       speed.y -= GRAVITY * delta;
@@ -267,6 +304,7 @@ export class ChestScene {
         speed.set(speed.x * 0.55, bounce > 0.6 ? bounce : 0, speed.z * 0.55);
         turn.x = turn.z = 0;
       }
+      if (position.y > rest || speed.lengthSq() > 1e-4) this.flying = true;
       this.dummy.position.copy(position);
       this.dummy.rotation.set(turn.x, turn.y, turn.z);
       this.dummy.scale.setScalar(COIN_SIZE);
@@ -282,5 +320,6 @@ export class ChestScene {
     this.renderer.setSize(clientWidth, clientHeight, false);
     this.camera.aspect = clientWidth / clientHeight;
     this.camera.updateProjectionMatrix();
+    this.wake();
   }
 }

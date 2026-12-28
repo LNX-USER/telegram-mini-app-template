@@ -13,12 +13,10 @@ import { Score } from './Score';
 import { useDailyChest } from './useDailyChest';
 
 export function DailyChest({ onNextDay }: { onNextDay: () => void }) {
-  const t = useMessages();
   const { user } = useSession();
   const { canvas, scene } = useChestScene();
-  const { step, nextAt, prize, refusal, loading, open } = useDailyChest((rarity) =>
-    scene?.open(rarity),
-  );
+  const daily = useDailyChest((rarity) => scene?.open(rarity));
+  const { step, prize } = daily;
 
   useEffect(() => {
     if (step === 'empty') scene?.showEmpty();
@@ -37,21 +35,30 @@ export function DailyChest({ onNextDay }: { onNextDay: () => void }) {
       </div>
 
       <div className={styles.action}>
-        {step === 'empty' && nextAt ? (
-          <Countdown until={nextAt} onEnd={onNextDay} />
-        ) : loading.error && !loading.data ? (
-          <Notice error={loading.error} onRetry={() => void loading.reload()} />
-        ) : (
-          <>
-            {refusal && <p role="alert">{errorText(t, refusal)}</p>}
-            {loading.data && step !== 'won' && (
-              <Button disabled={step !== 'ready'} onClick={() => void open()}>
-                {step === 'ready' ? t.home.open : t.home.opening}
-              </Button>
-            )}
-          </>
-        )}
+        <Action {...daily} onNextDay={onNextDay} />
       </div>
     </div>
+  );
+}
+
+type ActionProps = ReturnType<typeof useDailyChest> & { onNextDay: () => void };
+
+function Action({ step, nextAt, refusal, chest, open, onNextDay }: ActionProps) {
+  const t = useMessages();
+
+  if (step === 'empty' && nextAt) return <Countdown until={nextAt} onEnd={onNextDay} />;
+  if (step === 'won') return null;
+  if (!chest.data) {
+    return (
+      chest.error && <Notice error={chest.error} onRetry={() => void chest.reload()} />
+    );
+  }
+  return (
+    <>
+      {refusal && <p role="alert">{errorText(t, refusal)}</p>}
+      <Button disabled={step !== 'ready'} onClick={() => void open()}>
+        {step === 'ready' ? t.home.open : t.home.opening}
+      </Button>
+    </>
   );
 }

@@ -16,7 +16,7 @@ export function useChestScene() {
     async function load(element: HTMLCanvasElement) {
       const { ChestScene } = await import('./scene');
       if (gone) return;
-      created = new ChestScene(element, { onKnock: haptic.knock });
+      created = new ChestScene(element, haptic.knock);
       setScene(created);
     }
     if (canvas.current) {

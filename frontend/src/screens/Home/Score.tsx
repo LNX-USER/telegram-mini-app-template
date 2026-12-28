@@ -7,9 +7,10 @@ import { CountUp } from '@components/CountUp/CountUp';
 import { useMessages, useNumber } from '@i18n/messages';
 
 import styles from './Score.module.css';
+import type { Step } from './useDailyChest';
 
 interface Props {
-  step: 'ready' | 'opening' | 'won' | 'empty';
+  step: Step;
   prize: Prize | null;
   balance: number;
 }
