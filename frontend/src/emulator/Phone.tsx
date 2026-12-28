@@ -41,7 +41,7 @@ export function Phone({ launch, theme, onInvited, onTelegram, onApi }: Props) {
           </button>
         )}
         <p>
-          Toy Shop
+          Your Mini App
           <span>mini app</span>
         </p>
       </header>

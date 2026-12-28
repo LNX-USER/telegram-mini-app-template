@@ -1,24 +1,22 @@
-/** The part of https://core.telegram.org/bots/webapps that the app uses. */
+/**
+ * The part of https://core.telegram.org/bots/webapps that the app uses.
+ * Add a line here when you need more.
+ */
 export interface WebApp {
   initData: string;
   initDataUnsafe: { user?: { language_code?: string } };
   colorScheme: 'light' | 'dark';
-  platform: string;
-  version: string;
   isVersionAtLeast(version: string): boolean;
   ready(): void;
   expand(): void;
-  close(): void;
   disableVerticalSwipes(): void;
   setHeaderColor(color: string): void;
   setBackgroundColor(color: string): void;
   setBottomBarColor(color: string): void;
-  onEvent(event: 'themeChanged' | 'activated', handler: () => void): void;
-  offEvent(event: 'themeChanged' | 'activated', handler: () => void): void;
+  onEvent(event: 'themeChanged', handler: () => void): void;
+  offEvent(event: 'themeChanged', handler: () => void): void;
   openInvoice(url: string, onClose: (status: InvoiceStatus) => void): void;
   openTelegramLink(url: string): void;
-  openLink(url: string): void;
-  showConfirm(message: string, onClose: (ok: boolean) => void): void;
   BackButton: {
     show(): void;
     hide(): void;

@@ -1,10 +1,10 @@
 import { useEffect, useEffectEvent, useState } from 'react';
 
+import { type Language, LANGUAGE_KEY } from '@i18n/language';
+
 import { signInitData, whoIs } from './devApi';
 import { launchUrl, type Theme } from './host';
 import { PEOPLE, type PersonId } from './people';
-
-export type Language = 'en' | 'ru';
 
 export interface Guest {
   person: PersonId;
@@ -38,7 +38,7 @@ export function useLaunch(theme: Theme): Launch {
     let stale = false;
     const finish = (url: string | null) => stale || setResult({ guest, url });
     // The app keeps the language picked in it. A new person has not picked any.
-    localStorage.removeItem('language');
+    localStorage.removeItem(LANGUAGE_KEY);
     startParamOf(guest)
       .then((param) => signInitData(PEOPLE[guest.person], guest.language, param))
       .then(

@@ -1,13 +1,14 @@
 import { useEffect, useEffectEvent, useState } from 'react';
 
 import { getInvoice, type Invoice, payInvoice } from './devApi';
+import type { InvoiceAnswer } from './host';
 import { PhoneSheet } from './PhoneSheet';
 import styles from './PhoneSheet.module.css';
 
 interface Props {
   slug: string;
   language: string;
-  onClose: (status: 'paid' | 'cancelled' | 'failed') => void;
+  onClose: (status: InvoiceAnswer) => void;
 }
 
 /** The payment window of Telegram. All three buttons are worth trying. */

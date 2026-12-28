@@ -1,9 +1,9 @@
 import { Segmented } from '@components/Segmented/Segmented';
+import { type Language, LANGUAGES } from '@i18n/language';
 
 import type { Theme } from './host';
 import { PEOPLE, type PersonId } from './people';
 import styles from './Settings.module.css';
-import type { Language } from './useLaunch';
 
 interface Props {
   theme: Theme;
@@ -16,7 +16,6 @@ interface Props {
 
 const NAMES = { alex: PEOPLE.alex.name, mia: PEOPLE.mia.name };
 const THEMES = { light: 'Light', dark: 'Dark' };
-const LANGUAGES = { en: 'English', ru: 'Русский' };
 
 /** What the app learns from Telegram when it starts. */
 export const Settings = (props: Props) => (

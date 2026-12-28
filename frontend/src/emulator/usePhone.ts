@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
-import { createHost, type Theme } from './host';
+import { createHost, type InvoiceAnswer, type Theme } from './host';
 import { type ApiCall, watchApi } from './watchApi';
 
 const FRESH = { back: false, closed: false, header: '', invoice: '', shared: '' };
@@ -60,7 +60,7 @@ export function usePhone(url: string | null, theme: Theme, handlers: Handlers) {
     pressBack: () => host.current?.pressBack(),
     close: () => change({ closed: true }),
     closeShare: () => change({ shared: '' }),
-    closeInvoice: (status: 'paid' | 'cancelled' | 'failed') => {
+    closeInvoice: (status: InvoiceAnswer) => {
       host.current?.closeInvoice(state.invoice, status);
       change({ invoice: '' });
     },

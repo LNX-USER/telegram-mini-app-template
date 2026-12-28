@@ -5,7 +5,12 @@
  * the parent window and listens for the same shape back. The app therefore runs
  * Telegram's real script and does not know that it is being emulated.
  */
+import type { InvoiceStatus } from '@telegram/webApp';
+
 export type Theme = 'light' | 'dark';
+
+/** How the payment window can end. */
+export type InvoiceAnswer = Exclude<InvoiceStatus, 'pending'>;
 
 export const THEMES: Record<Theme, Record<string, string>> = {
   light: { bg_color: '#ffffff', text_color: '#000000', secondary_bg_color: '#f1f1f4' },
@@ -77,7 +82,7 @@ export function createHost(
     },
     changeTheme: () => send('theme_changed', { theme_params: THEMES[theme()] }),
     pressBack: () => send('back_button_pressed'),
-    closeInvoice: (slug: string, status: 'paid' | 'cancelled' | 'failed') =>
+    closeInvoice: (slug: string, status: InvoiceAnswer) =>
       send('invoice_closed', { slug, status }),
   };
 }
