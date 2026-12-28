@@ -12,6 +12,7 @@
   --on-action: #ffffff;
   --link: #1f4be0;
   --gold: #ffc02e;
+  --on-gold: #11204a;
   --danger: #c4200c;
   --scrim: rgb(16 27 59 / 0.55);
 
@@ -21,6 +22,7 @@
   --text-small: 0.875rem;
   --text-title: 3.25rem;
   --text-number: 2rem;
+  --font-number: 900 var(--text-number) / 1 var(--display);
 
   --gap: 1.25rem;
   --radius: 1rem;

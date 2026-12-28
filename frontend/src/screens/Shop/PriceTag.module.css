@@ -11,7 +11,7 @@
   background: var(--action);
   box-shadow: 0 0.25rem 0 var(--action-edge);
   color: var(--on-action);
-  font: 900 var(--text-number) / 1 var(--display);
+  font: var(--font-number);
 }
 
 .tag svg {

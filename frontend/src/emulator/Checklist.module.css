@@ -37,7 +37,7 @@
   border: 2px solid var(--muted);
   border-radius: 0.5rem;
   background: var(--surface);
-  color: #11204a;
+  color: var(--on-gold);
   place-items: center;
 }
 

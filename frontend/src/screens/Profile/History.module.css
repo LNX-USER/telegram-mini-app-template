@@ -20,7 +20,7 @@
 
 .plus,
 .minus {
-  font: 900 var(--text-number) / 1 var(--display);
+  font: var(--font-number);
   white-space: nowrap;
 }
 

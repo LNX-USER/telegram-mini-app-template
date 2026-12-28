@@ -23,7 +23,6 @@
   height: 1.75rem;
 }
 
-.tab:global(.active),
 .tab[aria-current='page'] {
   color: var(--link);
 }
