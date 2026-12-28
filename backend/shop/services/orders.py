@@ -11,14 +11,12 @@ NANO = 10**9
 
 
 def price_of(product: Product, method: str) -> int:
-    if method == Order.Method.TON:
-        # A second guard for the constraint of Product: digital goods never go for TON.
-        if product.kind != Product.Kind.PHYSICAL or not product.price_ton:
-            raise Refusal("method_not_allowed")
-        return int(product.price_ton * NANO)
-    if product.kind == Product.Kind.PHYSICAL:
-        raise Refusal("method_not_allowed")
-    price = product.price_stars if method == Order.Method.STARS else product.price_coins
+    """In Stars, coins or nanotons. The constraints of Product say what may have which price."""
+    price = {
+        Order.Method.STARS: product.price_stars,
+        Order.Method.COINS: product.price_coins,
+        Order.Method.TON: int((product.price_ton or 0) * NANO),
+    }[method]
     if not price:
         raise Refusal("method_not_allowed")
     return price
