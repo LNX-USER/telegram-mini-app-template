@@ -17,15 +17,28 @@ export const THEMES: Record<Theme, Record<string, string>> = {
   dark: { bg_color: '#17212b', text_color: '#f5f5f5', secondary_bg_color: '#232e3c' },
 };
 
+/** What the app has told Telegram about its big bottom button. */
+export interface PhoneButton {
+  is_visible: boolean;
+  is_active?: boolean;
+  is_progress_visible?: boolean;
+  text?: string;
+  color?: string;
+  text_color?: string;
+}
+
+export type FramePart = 'header' | 'page' | 'bottom';
+
 export interface HostHandlers {
   onBackButton: (visible: boolean) => void;
+  onMainButton: (button: PhoneButton) => void;
   onInvoice: (slug: string) => void;
   onHaptic: (data: {
     type: string;
     impact_style?: string;
     notification_type?: string;
   }) => void;
-  onColor: (part: 'header' | 'background', color: string) => void;
+  onColor: (part: FramePart, color: string) => void;
   onLink: (url: string) => void;
   onClose: () => void;
   /** Everything the app has asked for, to show in a log. */
@@ -42,6 +55,10 @@ export function createHost(
   const send = (eventType: string, eventData: EventData = {}) =>
     frame()?.postMessage(JSON.stringify({ eventType, eventData }), location.origin);
 
+  /** The app names either a colour or a part of the theme. */
+  const colorOf = ({ color, color_key }: EventData) =>
+    (color as string | undefined) ?? THEMES[theme()][color_key as string];
+
   const replies: Record<string, (data: EventData) => void> = {
     web_app_request_theme: () => send('theme_changed', { theme_params: THEMES[theme()] }),
     web_app_request_viewport: () =>
@@ -51,11 +68,13 @@ export function createHost(
     web_app_request_content_safe_area: () =>
       send('content_safe_area_changed', { top: 0, bottom: 0, left: 0, right: 0 }),
     web_app_setup_back_button: (data) => on.onBackButton(data.is_visible === true),
+    web_app_setup_main_button: (data) => on.onMainButton(data as unknown as PhoneButton),
     web_app_open_invoice: (data) => on.onInvoice(String(data.slug)),
     web_app_trigger_haptic_feedback: (data) =>
       on.onHaptic(data as Parameters<HostHandlers['onHaptic']>[0]),
-    web_app_set_header_color: (data) => on.onColor('header', String(data.color)),
-    web_app_set_background_color: (data) => on.onColor('background', String(data.color)),
+    web_app_set_header_color: (data) => on.onColor('header', colorOf(data)),
+    web_app_set_background_color: (data) => on.onColor('page', colorOf(data)),
+    web_app_set_bottom_bar_color: (data) => on.onColor('bottom', colorOf(data)),
     web_app_open_tg_link: (data) => on.onLink(`https://t.me${String(data.path_full)}`),
     web_app_open_link: (data) => on.onLink(String(data.url)),
     web_app_close: () => on.onClose(),
@@ -82,6 +101,7 @@ export function createHost(
     },
     changeTheme: () => send('theme_changed', { theme_params: THEMES[theme()] }),
     pressBack: () => send('back_button_pressed'),
+    pressMainButton: () => send('main_button_pressed'),
     closeInvoice: (slug: string, status: InvoiceAnswer) =>
       send('invoice_closed', { slug, status }),
   };

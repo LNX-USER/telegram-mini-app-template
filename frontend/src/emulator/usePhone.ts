@@ -1,18 +1,40 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
-import { createHost, type InvoiceAnswer, type Theme } from './host';
+import {
+  createHost,
+  type FramePart,
+  type InvoiceAnswer,
+  type PhoneButton,
+  type Theme,
+} from './host';
 import { type ApiCall, watchApi } from './watchApi';
 
-const FRESH = { back: false, closed: false, header: '', invoice: '', shared: '' };
+export interface PhoneState {
+  back: boolean;
+  closed: boolean;
+  colors: Partial<Record<FramePart, string>>;
+  button: PhoneButton;
+  /** The slug of the open payment window. */
+  invoice: string;
+  /** The link that is being sent to a friend. */
+  shared: string;
+}
 
-export type PhoneState = typeof FRESH;
+const FRESH: PhoneState = {
+  back: false,
+  closed: false,
+  colors: {},
+  button: { is_visible: false },
+  invoice: '',
+  shared: '',
+};
 
 interface Handlers {
   onTelegram: (name: string, data: unknown) => void;
   onApi: (call: ApiCall) => void;
 }
 
-/** Everything Telegram does around the app: header, back button, payment and share sheets. */
+/** Everything Telegram does around the app: header, buttons, payment and share sheets. */
 export function usePhone(url: string | null, theme: Theme, handlers: Handlers) {
   const frame = useRef<HTMLIFrameElement>(null);
   const host = useRef<ReturnType<typeof createHost>>(null);
@@ -36,9 +58,11 @@ export function usePhone(url: string | null, theme: Theme, handlers: Handlers) {
       () => currentTheme(),
       {
         onBackButton: (back) => change({ back }),
+        onMainButton: (button) => change({ button }),
         onInvoice: (invoice) => change({ invoice }),
         onHaptic: () => shake(frame.current),
-        onColor: (part, color) => part === 'header' && change({ header: color }),
+        onColor: (part, color) =>
+          setState((old) => ({ ...old, colors: { ...old.colors, [part]: color } })),
         onLink: (link) => {
           const { pathname, searchParams } = new URL(link);
           if (pathname === '/share/url')
@@ -58,6 +82,7 @@ export function usePhone(url: string | null, theme: Theme, handlers: Handlers) {
     frame,
     state,
     pressBack: () => host.current?.pressBack(),
+    pressMainButton: () => host.current?.pressMainButton(),
     close: () => change({ closed: true }),
     closeShare: () => change({ shared: '' }),
     closeInvoice: (status: InvoiceAnswer) => {

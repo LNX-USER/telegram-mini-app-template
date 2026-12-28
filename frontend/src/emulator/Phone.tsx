@@ -2,6 +2,7 @@ import { InvoiceSheet } from './InvoiceSheet';
 import type { Theme } from './host';
 import { friendOf, PEOPLE } from './people';
 import styles from './Phone.module.css';
+import { PhoneButton } from './PhoneButton';
 import { PhoneSheet } from './PhoneSheet';
 import type { Launch } from './useLaunch';
 import { usePhone } from './usePhone';
@@ -17,13 +18,11 @@ interface Props {
 
 export function Phone({ launch, theme, onInvited, onTelegram, onApi }: Props) {
   const { guest, url, failed, open } = launch;
-  const { frame, state, pressBack, close, closeShare, closeInvoice } = usePhone(
-    url,
-    theme,
-    { onTelegram, onApi },
-  );
-  const { back, closed, header, invoice, shared } = state;
+  const phone = usePhone(url, theme, { onTelegram, onApi });
+  const { frame, state, pressBack, close, closeShare, closeInvoice } = phone;
+  const { back, button, closed, colors, invoice, shared } = state;
   const friend = friendOf(guest.person);
+  const header = { background: colors.header, color: inkOn(colors.header) };
   const reopen = () => open({ ...guest });
 
   function openAsFriend() {
@@ -34,16 +33,13 @@ export function Phone({ launch, theme, onInvited, onTelegram, onApi }: Props) {
 
   return (
     <section className={styles.phone} aria-label="Phone">
-      <header className={styles.header} style={{ background: header }}>
+      <header className={styles.header} style={header}>
         {!closed && (
           <button type="button" onClick={back ? pressBack : close}>
             {back ? 'Back' : 'Close'}
           </button>
         )}
-        <p>
-          Your Mini App
-          <span>emulator</span>
-        </p>
+        <p>Your Mini App</p>
       </header>
 
       <div className={styles.screen}>
@@ -62,14 +58,16 @@ export function Phone({ launch, theme, onInvited, onTelegram, onApi }: Props) {
         )}
       </div>
 
-      {invoice && (
-        <InvoiceSheet slug={invoice} language={guest.language} onClose={closeInvoice} />
+      {!closed && (
+        <PhoneButton state={button} bar={colors.bottom} onPress={phone.pressMainButton} />
       )}
+
+      {invoice && <InvoiceSheet slug={invoice} onClose={closeInvoice} />}
       {shared && (
         <PhoneSheet title="Send the link to" onClose={closeShare}>
           <p>
-            {PEOPLE[friend].name} opens your link. If they are here for the first time,
-            you get the coins.
+            {PEOPLE[friend].name} opens your link. After their first paid order you get
+            the bonuses.
           </p>
           <button type="button" onClick={openAsFriend}>
             Send and open as {PEOPLE[friend].name}
@@ -78,6 +76,13 @@ export function Phone({ launch, theme, onInvited, onTelegram, onApi }: Props) {
       )}
     </section>
   );
+}
+
+/** Telegram writes on a coloured header in black or white, whichever reads better. */
+function inkOn(color?: string) {
+  if (!color) return undefined;
+  const [red, green, blue] = [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16));
+  return red * 0.299 + green * 0.587 + blue * 0.114 > 140 ? '#000000' : '#ffffff';
 }
 
 interface MessageProps {

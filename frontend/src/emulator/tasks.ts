@@ -1,45 +1,36 @@
-import type { Checkout, Entry, Method, Order, Page } from '@api/types';
+import type { Checkout, Order, Page } from '@api/types';
 
 import type { ApiCall } from './watchApi';
 
 export const TASKS = {
-  chest: { title: 'Open the daily chest', file: 'backend/rewards/services.py' },
-  stars: {
-    title: 'Buy 600 coins with test Stars',
-    file: 'backend/shop/services/stars.py',
+  card: {
+    title: 'Order a coffee and pay by card',
+    file: 'backend/shop/services/card.py',
   },
-  coins: { title: 'Buy the crown with coins', file: 'backend/shop/services/orders.py' },
-  ton: { title: 'Order the T-shirt for TON', file: 'backend/shop/services/ton.py' },
-  invite: {
-    title: 'Invite a friend from the profile',
-    file: 'backend/users/services.py',
+  ton: { title: 'Pay for an order with TON', file: 'backend/shop/services/ton.py' },
+  stars: { title: 'Buy the guide for Stars', file: 'backend/shop/services/stars.py' },
+  refund: { title: 'Refund it in the admin', file: 'backend/shop/services/refunds.py' },
+  delivered: {
+    title: 'Move an order to Delivered in the admin',
+    file: 'backend/shop/services/orders.py',
   },
-  theme: { title: 'Switch the theme', file: 'frontend/src/telegram/hooks.ts' },
-  refund: {
-    title: 'Refund the Stars, then look at the history',
-    file: 'backend/shop/admin.py',
-  },
+  invite: { title: 'Invite a friend', file: 'backend/shop/services/bonuses.py' },
+  theme: { title: 'Switch the theme', file: 'frontend/src/styles/tokens.css' },
 };
 
 export type TaskId = keyof typeof TASKS;
 
-const TASK_OF_METHOD: Record<Method, TaskId> = {
-  stars: 'stars',
-  coins: 'coins',
-  ton: 'ton',
-};
+function doneByOrder({ method, status, step }: Order): TaskId[] {
+  if (status === 'refunding' || status === 'refunded') return ['refund'];
+  if (status !== 'paid') return [];
+  const done: TaskId[] = method === 'bonuses' ? [] : [method];
+  return step === 'delivered' ? [...done, 'delivered'] : done;
+}
 
-/** Which task an answer of the server proves to be done. */
-export function taskDoneBy({ method, path, status, answer }: ApiCall): TaskId | null {
-  if (status >= 400 || typeof answer !== 'object' || !answer) return null;
-  if (path === 'chest/' && method === 'POST') return 'chest';
-  if (path === 'ledger/') {
-    const { results } = answer as Page<Entry>;
-    return results.some((entry) => entry.kind === 'refund') ? 'refund' : null;
-  }
-  if (path.startsWith('orders/')) {
-    const order = 'order' in answer ? (answer as Checkout).order : (answer as Order);
-    return order.status === 'paid' ? TASK_OF_METHOD[order.method] : null;
-  }
-  return null;
+/** Which tasks an answer of the server proves to be done. */
+export function tasksDoneBy({ path, status, answer }: ApiCall): TaskId[] {
+  if (!path.startsWith('orders/') || status >= 400) return [];
+  if (typeof answer !== 'object' || !answer) return [];
+  if ('results' in answer) return (answer as Page<Order>).results.flatMap(doneByOrder);
+  return doneByOrder('order' in answer ? (answer as Checkout).order : (answer as Order));
 }

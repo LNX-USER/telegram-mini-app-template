@@ -9,6 +9,7 @@ let page: EventTarget;
 function startHost(handlers: Partial<HostHandlers> = {}) {
   const silent: HostHandlers = {
     onBackButton: vi.fn(),
+    onMainButton: vi.fn(),
     onInvoice: vi.fn(),
     onHaptic: vi.fn(),
     onColor: vi.fn(),
@@ -61,6 +62,31 @@ test('an invoice is opened by its slug and closed with a status', () => {
     eventType: 'invoice_closed',
     eventData: { slug: 'dev-a1', status: 'paid' },
   });
+});
+
+test('the main button is drawn by Telegram and pressed in Telegram', () => {
+  const onMainButton = vi.fn();
+  const host = startHost({ onMainButton });
+
+  const button = { is_visible: true, is_active: true, text: 'Pay $4.50' };
+  appSays('web_app_setup_main_button', button);
+  expect(onMainButton).toHaveBeenCalledWith(button);
+
+  host.pressMainButton();
+  expect(lastAnswer()).toEqual({ eventType: 'main_button_pressed', eventData: {} });
+});
+
+test('a colour can be named by its part of the theme', () => {
+  const onColor = vi.fn();
+  startHost({ onColor });
+
+  appSays('web_app_set_header_color', { color_key: 'bg_color' });
+  appSays('web_app_set_header_color', { color: '#b9a5ff' });
+
+  expect(onColor.mock.calls).toEqual([
+    ['header', THEMES.dark.bg_color],
+    ['header', '#b9a5ff'],
+  ]);
 });
 
 test('messages of other windows are ignored', () => {

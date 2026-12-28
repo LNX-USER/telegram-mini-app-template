@@ -2,8 +2,10 @@ import { useCallback, useState } from 'react';
 
 export interface LogLine {
   id: number;
-  to: 'Telegram' | 'API';
+  to: 'Telegram' | 'API' | 'Bot';
   text: string;
+  /** The status of the answer, a colour. */
+  note?: string;
 }
 
 const LENGTH = 60;
@@ -12,9 +14,9 @@ const LENGTH = 60;
 export function useLog() {
   const [lines, setLines] = useState<LogLine[]>([]);
   const write = useCallback(
-    (to: LogLine['to'], text: string) =>
+    (line: Omit<LogLine, 'id'>) =>
       setLines((old) =>
-        [{ id: (old[0]?.id ?? 0) + 1, to, text }, ...old].slice(0, LENGTH),
+        [{ ...line, id: (old[0]?.id ?? 0) + 1 }, ...old].slice(0, LENGTH),
       ),
     [],
   );

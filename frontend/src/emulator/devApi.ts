@@ -25,8 +25,11 @@ export const whoIs = (initData: string) =>
   call<User>('me/', { headers: { Authorization: `tma ${initData}` } });
 
 export interface Invoice {
-  title: Record<string, string>;
-  stars: number;
+  title: string;
+  lines: { label: string; amount: number }[];
+  /** In cents or in Stars. */
+  amount: number;
+  currency: string;
 }
 
 /** Real slugs come from Telegram, the backend marks its own with "dev-". */
@@ -36,3 +39,12 @@ export const getInvoice = (slug: string) => call<Invoice>(invoicePath(slug));
 
 export const payInvoice = (slug: string) =>
   call<unknown>(invoicePath(slug), { method: 'POST' });
+
+export interface BotMessage {
+  chat_id: number;
+  text: string;
+  sent_at: string;
+}
+
+/** What the bot would write, oldest first. */
+export const botMessages = () => call<BotMessage[]>('dev/messages/');

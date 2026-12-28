@@ -1,25 +1,33 @@
 import { expect, test } from 'vitest';
 
-import { taskDoneBy } from './tasks';
+import { TASKS, tasksDoneBy } from './tasks';
 
-const call = (method: string, path: string, answer: unknown, status = 200) =>
-  taskDoneBy({ method, path, answer, status });
-
-test('looking at the chest is not opening it', () => {
-  expect(call('GET', 'chest/', { available: true })).toBeNull();
-  expect(call('POST', 'chest/', { coins: 25 })).toBe('chest');
-  expect(call('POST', 'chest/', { code: 'already_claimed' }, 409)).toBeNull();
-});
+const call = (path: string, answer: unknown, status = 200) =>
+  tasksDoneBy({ method: 'GET', path, answer, status });
 
 test('an order counts once it is paid', () => {
-  expect(call('GET', 'orders/a1/', { method: 'stars', status: 'pending' })).toBeNull();
-  expect(call('GET', 'orders/a1/', { method: 'stars', status: 'paid' })).toBe('stars');
-  expect(call('POST', 'orders/', { order: { method: 'coins', status: 'paid' } })).toBe(
-    'coins',
-  );
+  expect(call('orders/a1/', { method: 'card', status: 'pending' })).toEqual([]);
+  expect(call('orders/a1/', { method: 'card', status: 'paid' })).toEqual(['card']);
+  expect(call('orders/', { order: { method: 'ton', status: 'paid' } })).toEqual(['ton']);
 });
 
-test('a refund is seen in the history', () => {
-  expect(call('GET', 'ledger/', { results: [{ kind: 'daily' }] })).toBeNull();
-  expect(call('GET', 'ledger/', { results: [{ kind: 'refund' }] })).toBe('refund');
+test('what was done in the admin is seen in the list of orders', () => {
+  const results = [
+    { method: 'stars', status: 'refunded', step: null },
+    { method: 'card', status: 'paid', step: 'delivered' },
+  ];
+  expect(call('orders/', { results })).toEqual(['refund', 'card', 'delivered']);
+});
+
+test('a refusal proves nothing', () => {
+  expect(call('orders/', { code: 'not_sold' }, 409)).toEqual([]);
+});
+
+// Only the names, nothing is loaded.
+const files = Object.keys(
+  import.meta.glob(['../../../backend/shop/services/*.py', '../styles/*.css']),
+).map((path) => path.replace(/^(\.\.\/)+/, ''));
+
+test.each(Object.values(TASKS))('the file of "$title" exists', ({ file }) => {
+  expect(files.some((path) => file.endsWith(path))).toBe(true);
 });
