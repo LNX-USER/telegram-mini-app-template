@@ -17,13 +17,14 @@ router = Router()
 async def pre_checkout(query: PreCheckoutQuery, backend: Backend) -> None:
     """The last chance to stop a payment."""
     try:
-        error = await backend.pre_checkout_error(
+        code = await backend.pre_checkout_error(
             query.invoice_payload, query.from_user.id, query.currency, query.total_amount
         )
+        error = text(code, query.from_user.language_code) if code else None
     except (BackendUnavailable, BackendRefused) as reason:
         logger.error("Pre checkout failed: %s", reason)
         error = text("pay_later", query.from_user.language_code)
-    await query.answer(ok=not error, error_message=error or None)
+    await query.answer(ok=not error, error_message=error)
 
 
 @router.message(F.successful_payment)

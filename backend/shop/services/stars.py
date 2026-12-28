@@ -37,22 +37,28 @@ def invoice_link(order: Order, language: str) -> str:
         raise TryLater from error
 
 
+def find_order(code: str, user_id: int, currency: str, amount: int) -> Order | None:
+    """The order that this payment is for, only if everything matches."""
+    if currency != CURRENCY:
+        return None
+    return (
+        Order.objects.select_related("product")
+        .filter(code=code, user_id=user_id, price=amount, method=Order.Method.STARS)
+        .first()
+    )
+
+
 def pre_checkout_error(code: str, user_id: int, currency: str, amount: int) -> str:
     """Why Telegram must not take the money. Empty when it may."""
-    order = Order.objects.select_related("product").filter(code=code).first()
-    if (
-        order is None
-        or order.method != Order.Method.STARS
-        or order.user_id != user_id
-        or (currency, amount) != (CURRENCY, order.price)
-    ):
-        return "This invoice is not valid. Open the shop again."
+    order = find_order(code, user_id, currency, amount)
+    if order is None:
+        return "invalid_invoice"
     if order.status != Order.Status.PENDING:
-        return "This order is already paid."
+        return "already_paid"
     if not order.product.is_active:
-        return "This product is no longer sold."
+        return "not_sold"
     if order.product.once and owns(user_id, order.product):
-        return "You already have this."
+        return "already_owned"
     return ""
 
 
@@ -61,8 +67,7 @@ def apply_payment(code: str, user_id: int, currency: str, amount: int, charge_id
 
     A mismatch means money came in and there is nothing to give for it: a person must look.
     """
-    order = Order.objects.filter(code=code, method=Order.Method.STARS).first()
-    if order is None or order.user_id != user_id or (currency, amount) != (CURRENCY, order.price):
+    if find_order(code, user_id, currency, amount) is None:
         logger.error("Payment %s does not match order %s", charge_id, code)
         raise Refusal("mismatch")
     order = mark_paid(code, charge_id)

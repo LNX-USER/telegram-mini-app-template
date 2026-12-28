@@ -4,7 +4,7 @@ from django.test import override_settings
 
 from ledger.models import Entry
 from ledger.services import post_entry
-from shop.models import Order
+from shop.models import Order, Product
 from shop.services import stars
 from telegram.bot_api import TelegramError
 
@@ -37,12 +37,31 @@ class StarsTest(ShopTestCase):
         self.assertEqual(self.link, "https://t.me/$x")
         self.assertEqual((self.invoice["currency"], self.invoice["payload"]), ("XTR", self.code))
 
-    def test_pre_checkout_checks_the_buyer_and_the_price(self):
-        cases = ({}, True), ({"user_id": 2}, False), ({"amount": 1}, False), ({"code": "no"}, False)
-        for change, allowed in cases:
+    def pre_checkout(self, **change):
+        return self.bot("pre-checkout", self.payment | change).json()["error"]
+
+    def test_pre_checkout_lets_the_right_payment_through(self):
+        self.assertEqual(self.pre_checkout(), "")
+
+    def test_pre_checkout_refuses_an_invoice_that_does_not_match(self):
+        for change in ({"user_id": 2}, {"amount": 1}, {"currency": "USD"}, {"code": "no"}):
             with self.subTest(change):
-                error = self.bot("pre-checkout", self.payment | change).json()["error"]
-                self.assertEqual(error == "", allowed)
+                self.assertEqual(self.pre_checkout(**change), "invalid_invoice")
+
+    def test_pre_checkout_refuses_a_paid_order(self):
+        self.bot("payments", self.payment)
+        self.assertEqual(self.pre_checkout(), "already_paid")
+
+    def test_pre_checkout_refuses_a_product_taken_off_sale(self):
+        Product.objects.update(is_active=False)
+        self.assertEqual(self.pre_checkout(), "not_sold")
+
+    def test_pre_checkout_refuses_an_item_bought_for_coins_meanwhile(self):
+        with mock.patch("telegram.bot_api.call", return_value="https://t.me/$x"):
+            code = self.buy("crown", "stars").json()["order"]["code"]
+        post_entry(1, 300, Entry.Kind.ADJUSTMENT, "test")
+        self.buy("crown", "coins")
+        self.assertEqual(self.pre_checkout(code=code, amount=150), "already_owned")
 
     def test_a_repeated_payment_is_credited_once(self):
         for _ in range(3):

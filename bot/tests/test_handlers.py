@@ -10,18 +10,24 @@ from .base import ANN, BotTestCase
 
 
 class PaymentsTest(BotTestCase):
-    async def pre_checkout(self):
+    async def pre_checkout(self, language="ru"):
+        buyer = ANN | {"language_code": language}
         query = {"currency": "XTR", "total_amount": 50, "invoice_payload": "order"}
-        await self.feed(pre_checkout_query={"id": "q", "from": ANN} | query)
+        await self.feed(pre_checkout_query={"id": "q", "from": buyer} | query)
         [answer] = self.sent(AnswerPreCheckoutQuery)
         self.calls.clear()
         return answer.ok, answer.error_message
 
-    async def test_pre_checkout_passes_on_the_answer(self):
+    async def test_pre_checkout_lets_a_good_payment_through(self):
         self.backend.pre_checkout_error.return_value = ""
         self.assertEqual(await self.pre_checkout(), (True, None))
-        self.backend.pre_checkout_error.return_value = "Already paid."
-        self.assertEqual(await self.pre_checkout(), (False, "Already paid."))
+
+    async def test_a_refusal_speaks_the_language_of_the_buyer(self):
+        for code in ("invalid_invoice", "already_paid", "not_sold", "already_owned"):
+            self.backend.pre_checkout_error.return_value = code
+            for language, texts in (("ru", RU), ("en", EN)):
+                with self.subTest(code, language=language):
+                    self.assertEqual(await self.pre_checkout(language), (False, texts[code]))
 
     async def test_no_money_is_taken_while_the_backend_is_down(self):
         self.backend.pre_checkout_error.side_effect = BackendUnavailable("down")

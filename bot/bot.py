@@ -28,7 +28,9 @@ async def tell_buyer(bot: Bot, note: dict, answer: dict) -> None:
 async def tell_admins(bot: Bot, path: str, data: dict) -> None:
     for admin_id in ADMIN_IDS:
         try:
-            await bot.send_message(admin_id, f"The backend refused {path} Check it by hand: {data}")
+            await bot.send_message(
+                admin_id, f"The backend refused {path}. Check it by hand: {data}"
+            )
         except TelegramAPIError as error:
             logger.warning("Admin %s got no message: %s", admin_id, type(error).__name__)
 
