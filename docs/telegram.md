@@ -58,7 +58,7 @@ Goods can be paid by card once your bot has a payment provider. Start with a tes
 
 1. In [@BotFather](https://t.me/BotFather) send `/mybots` and choose your bot.
 2. Open Bot Settings, then Payments.
-3. Choose Stripe, then **Stripe TEST MODE**, and follow the bot of the provider.
+3. Choose a provider with a test mode: Smart Glocal, then **Smart Glocal Test**, or Stripe, then **Stripe TEST MODE**. The list is not the same for everyone. Follow the bot of the provider.
 4. Back in @BotFather copy the token of the provider and put it into `.env`:
 
    ```bash
