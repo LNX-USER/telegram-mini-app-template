@@ -1,53 +1,11 @@
-from decimal import Decimal
-
 from django.conf import settings
 from django.core.management.base import BaseCommand
+from django.db import transaction
 
-from shop.models import Product
+from shop.demo.products import PRODUCTS
+from shop.demo.recipes import RECIPES
+from shop.models import Chapter, Product
 from users.models import CustomUser
-
-PRODUCTS = [
-    {
-        "slug": "coins-100",
-        "kind": "coins",
-        "title_en": "100 coins",
-        "title_ru": "100 монет",
-        "text_en": "A handful to get going",
-        "text_ru": "Горсть для начала",
-        "coins": 100,
-        "price_stars": 50,
-    },
-    {
-        "slug": "coins-600",
-        "kind": "coins",
-        "title_en": "600 coins",
-        "title_ru": "600 монет",
-        "text_en": "A full bag, 100 coins on us",
-        "text_ru": "Полный мешок, 100 монет в подарок",
-        "coins": 600,
-        "price_stars": 250,
-    },
-    {
-        "slug": "crown",
-        "kind": "item",
-        "title_en": "Crown",
-        "title_ru": "Корона",
-        "text_en": "Sits on your profile picture for good",
-        "text_ru": "Останется на твоём фото навсегда",
-        "price_coins": 300,
-        "price_stars": 150,
-        "once": True,
-    },
-    {
-        "slug": "tee",
-        "kind": "physical",
-        "title_en": "T-shirt",
-        "title_ru": "Футболка",
-        "text_en": "Heavy cotton, sent by post",
-        "text_ru": "Плотный хлопок, отправим почтой",
-        "price_ton": Decimal("4.5"),
-    },
-]
 
 
 class Command(BaseCommand):
@@ -58,14 +16,23 @@ class Command(BaseCommand):
         if settings.EMULATOR:
             self.add_admin()
 
+    @transaction.atomic
     def add_products(self):
         for position, fields in enumerate(PRODUCTS):
-            product = Product(**fields, position=position, image=f"/products/{fields['slug']}.webp")
+            product = Product(**fields, position=position, image=f"/products/{fields['slug']}.svg")
             if Product.objects.filter(slug=product.slug).exists():
                 continue
             product.full_clean()
             product.save()
+            if product.kind == Product.Kind.DIGITAL:
+                self.add_recipes(product)
             self.stdout.write(f"Added {product}")
+
+    def add_recipes(self, product):
+        Chapter.objects.bulk_create(
+            Chapter(product=product, position=position, **fields)
+            for position, fields in enumerate(RECIPES)
+        )
 
     def add_admin(self):
         """The first user of the emulator can open the admin too. Never exists on a server."""
