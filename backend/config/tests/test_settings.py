@@ -21,14 +21,24 @@ class SettingsTest(SimpleTestCase):
             text=True,
         )
 
-    def emulator(self, **env):
-        code = "from django.conf import settings; print(settings.EMULATOR)"
+    def setting(self, name, **env):
+        code = f"from django.conf import settings; print(settings.{name})"
         return self.manage("shell", "--no-imports", "-c", code, **env).stdout.strip()
+
+    def emulator(self, **env):
+        return self.setting("EMULATOR", **env)
 
     def test_only_debug_without_a_token_turns_the_emulator_on(self):
         self.assertEqual(self.emulator(DJANGO_DEBUG="1"), "True")
         self.assertEqual(self.emulator(DJANGO_DEBUG="1", TELEGRAM_BOT_TOKEN="1:x"), "False")
         self.assertEqual(self.emulator(**READY), "False")
+
+    def test_a_real_bot_never_opens_the_database_of_the_emulator(self):
+        name = "DATABASES['default']['NAME']"
+        emulator = self.setting(name, DJANGO_DEBUG="1")
+        real = self.setting(name, DJANGO_DEBUG="1", TELEGRAM_BOT_TOKEN="1:x")
+        self.assertTrue(emulator.endswith("emulator.sqlite3"), emulator)
+        self.assertTrue(real.endswith("db.sqlite3"), real)
 
     def test_production_does_not_start_without_secrets(self):
         for name in READY:

@@ -103,10 +103,12 @@ if env("POSTGRES_DB"):
         }
     }
 else:
+    # Separate files: the emulator has an administrator with a known password.
+    SQLITE_NAME = "emulator.sqlite3" if EMULATOR else "db.sqlite3"
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
-            "NAME": env("SQLITE_DB_PATH") or BASE_DIR / "db.sqlite3",
+            "NAME": env("SQLITE_DB_PATH") or BASE_DIR / SQLITE_NAME,
             # Take the write lock at the start of a transaction, so two
             # requests cannot read the same balance and both spend it.
             "OPTIONS": {"transaction_mode": "IMMEDIATE", "timeout": 20},

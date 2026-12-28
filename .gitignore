@@ -21,8 +21,7 @@ pip-wheel-metadata/
 htmlcov/
 
 # Django
-db.sqlite3
-db.sqlite3-journal
+backend/*.sqlite3*
 backend/logs/
 backend/static/
 backend/media/
