@@ -69,6 +69,11 @@ class ErrorsTest(TestCase):
         self.assertEqual(self.error(response), (400, "invalid"))
         self.assertEqual(set(response.json()["fields"]), {"product", "method"})
 
+    def test_a_zero_byte_is_a_form_error(self):
+        order = {"product": "a\0", "method": "stars"}
+        response = self.api.post("/api/orders/", order, format="json")
+        self.assertEqual(self.error(response), (400, "invalid"))
+
     def test_a_crash_is_json_too(self):
         with (
             mock.patch("config.views.connection.cursor", side_effect=DatabaseError),

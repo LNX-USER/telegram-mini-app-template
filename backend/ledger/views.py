@@ -1,4 +1,5 @@
 from rest_framework import generics, pagination, serializers
+from rest_framework.exceptions import NotFound
 
 from .models import Entry
 
@@ -12,6 +13,16 @@ class EntrySerializer(serializers.ModelSerializer):
 class EntryPagination(pagination.CursorPagination):
     page_size = 20
     ordering = "-id"
+
+    def decode_cursor(self, request):
+        cursor = super().decode_cursor(request)
+        # REST framework gives the position to the database as it came.
+        if cursor and cursor.position:
+            try:
+                int(cursor.position)
+            except ValueError as error:
+                raise NotFound from error
+        return cursor
 
     def encode_cursor(self, cursor):
         """The app adds /api/ itself, so `next` is "ledger/?cursor=...", not a full link."""

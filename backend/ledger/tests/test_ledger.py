@@ -1,3 +1,5 @@
+from base64 import b64encode
+
 from django.contrib.auth.models import Permission
 from django.db import IntegrityError
 from django.test import TestCase
@@ -65,6 +67,15 @@ class HistoryTest(TestCase):
             balances += [row["balance_after"] for row in page["results"]]
             path = page["next"]
         self.assertEqual(balances, list(range(45, 0, -1)))
+
+    def test_a_made_up_cursor_is_not_found(self):
+        for position in ("abc", "9" * 5000):
+            cursor = b64encode(f"p={position}".encode()).decode()
+            with self.subTest(position[:3]):
+                response = self.api.get("/api/ledger/", {"cursor": cursor})
+                self.assertEqual(
+                    (response.status_code, response.json()["code"]), (404, "not_found")
+                )
 
     def test_a_page_costs_one_query(self):
         with self.assertNumQueries(1):

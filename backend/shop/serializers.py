@@ -36,11 +36,15 @@ class ProductSerializer(serializers.ModelSerializer):
 
 
 class CheckoutSerializer(serializers.Serializer):
-    product = serializers.SlugRelatedField(
-        slug_field="slug", queryset=Product.objects.filter(is_active=True)
-    )
+    product = serializers.SlugField()
     method = serializers.ChoiceField(choices=Order.Method.choices)
     delivery = serializers.CharField(max_length=500, allow_blank=True, default="")
+
+    def validate_product(self, slug) -> Product:
+        product = Product.objects.filter(slug=slug, is_active=True).first()
+        if product is None:
+            raise serializers.ValidationError("No such product.", code="does_not_exist")
+        return product
 
 
 class TransferSerializer(serializers.Serializer):
