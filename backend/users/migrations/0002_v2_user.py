@@ -31,7 +31,7 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name="customuser",
             name="balance",
-            field=models.PositiveBigIntegerField(default=0),
+            field=models.PositiveBigIntegerField(default=0, verbose_name="bonuses"),
         ),
         migrations.AlterField(
             model_name="customuser",

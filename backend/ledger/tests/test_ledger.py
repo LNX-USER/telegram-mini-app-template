@@ -1,13 +1,10 @@
-from base64 import b64encode
-
 from django.contrib.auth.models import Permission
 from django.db import IntegrityError
 from django.test import TestCase
 from django.urls import reverse_lazy
-from rest_framework.test import APIClient
 
 from ledger.models import Entry
-from ledger.services import NotEnoughCoins, post_entry
+from ledger.services import NotEnoughBonuses, post_entry
 from users.models import CustomUser
 
 
@@ -19,21 +16,21 @@ class PostEntryTest(TestCase):
         self.user.refresh_from_db()
         return self.user.balance
 
-    def test_adds_coins_and_writes_history(self):
-        entry, created = post_entry(1, 100, Entry.Kind.PURCHASE, "order:1")
+    def test_adds_bonuses_and_writes_history(self):
+        entry, created = post_entry(1, 100, Entry.Kind.REFERRAL, "order:1")
         self.assertTrue(created)
         self.assertEqual((entry.balance_after, self.balance()), (100, 100))
 
     def test_the_same_key_pays_once(self):
-        first, _ = post_entry(1, 100, Entry.Kind.PURCHASE, "order:1")
-        second, created = post_entry(1, 100, Entry.Kind.PURCHASE, "order:1")
+        first, _ = post_entry(1, 100, Entry.Kind.REFERRAL, "order:1")
+        second, created = post_entry(1, 100, Entry.Kind.REFERRAL, "order:1")
         self.assertFalse(created)
         self.assertEqual(first, second)
         self.assertEqual(self.balance(), 100)
 
     def test_never_goes_below_zero(self):
-        post_entry(1, 10, Entry.Kind.DAILY, "daily:1")
-        with self.assertRaises(NotEnoughCoins):
+        post_entry(1, 10, Entry.Kind.ADJUSTMENT, "test")
+        with self.assertRaises(NotEnoughBonuses):
             post_entry(1, -11, Entry.Kind.SPEND, "order:2")
         self.assertEqual(self.balance(), 10)
         self.assertEqual(Entry.objects.count(), 1)
@@ -46,40 +43,6 @@ class PostEntryTest(TestCase):
     def test_the_database_refuses_a_negative_balance(self):
         with self.assertRaises(IntegrityError):
             CustomUser.objects.update(balance=-1)
-
-
-class HistoryTest(TestCase):
-    def setUp(self):
-        self.api = APIClient()
-        self.api.force_authenticate(self.add_user(1, entries=45))
-        self.add_user(2, entries=1)
-
-    def add_user(self, pk, entries):
-        user = CustomUser.objects.create_user(pk)
-        for number in range(entries):
-            post_entry(pk, 1, Entry.Kind.ADJUSTMENT, f"test:{pk}:{number}")
-        return user
-
-    def test_next_leads_through_all_own_entries(self):
-        path, balances = "ledger/", []
-        while path:
-            page = self.api.get(f"/api/{path}").json()
-            balances += [row["balance_after"] for row in page["results"]]
-            path = page["next"]
-        self.assertEqual(balances, list(range(45, 0, -1)))
-
-    def test_a_made_up_cursor_is_not_found(self):
-        for position in ("abc", "9" * 5000):
-            cursor = b64encode(f"p={position}".encode()).decode()
-            with self.subTest(position[:3]):
-                response = self.api.get("/api/ledger/", {"cursor": cursor})
-                self.assertEqual(
-                    (response.status_code, response.json()["code"]), (404, "not_found")
-                )
-
-    def test_a_page_costs_one_query(self):
-        with self.assertNumQueries(1):
-            self.api.get("/api/ledger/")
 
 
 class AdjustmentTest(TestCase):

@@ -4,9 +4,11 @@ from .models import CustomUser
 
 
 class UserSerializer(serializers.ModelSerializer):
+    bonuses = serializers.IntegerField(source="balance")
+
     class Meta:
         model = CustomUser
-        fields = ("telegram_id", "username", "first_name", "avatar", "balance", "referral_code")
+        fields = ("telegram_id", "username", "first_name", "avatar", "bonuses", "referral_code")
 
 
 class BotUserSerializer(serializers.Serializer):

@@ -1,8 +1,4 @@
-from django.conf import settings
 from django.db import transaction
-
-from ledger.models import Entry
-from ledger.services import post_entry
 
 from .models import CustomUser
 
@@ -40,13 +36,9 @@ def sync_user(
 def create_user(telegram_id: int, profile: dict[str, str], start_param: str) -> CustomUser:
     inviter = find_inviter(telegram_id, start_param)
     # The app sends its first requests in parallel, only one of them creates the user.
-    user, created = CustomUser.objects.get_or_create(
+    user, _ = CustomUser.objects.get_or_create(
         telegram_id=telegram_id, defaults=profile | {"referred_by": inviter}
     )
-    if created and inviter and settings.REFERRAL_BONUS:
-        post_entry(
-            inviter.pk, settings.REFERRAL_BONUS, Entry.Kind.REFERRAL, f"referral:{telegram_id}"
-        )
     return user
 
 

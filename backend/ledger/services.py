@@ -6,8 +6,8 @@ from users.models import CustomUser
 from .models import Entry
 
 
-class NotEnoughCoins(Refusal):
-    default_code = "not_enough_coins"
+class NotEnoughBonuses(Refusal):
+    default_code = "not_enough_bonuses"
 
 
 @transaction.atomic
@@ -26,7 +26,7 @@ def post_entry(user_id: int, amount: int, kind: str, key: str) -> tuple[Entry, b
 
     balance = user.balance + amount
     if balance < 0:
-        raise NotEnoughCoins
+        raise NotEnoughBonuses
     user.balance = balance
     user.save(update_fields=["balance"])
     entry = Entry.objects.create(

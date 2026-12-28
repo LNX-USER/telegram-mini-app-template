@@ -12,7 +12,7 @@ class CustomUser(AbstractBaseUser, PermissionsMixin):
     first_name = models.CharField(max_length=128, blank=True)
     avatar = models.URLField(max_length=500, blank=True)
     # Change it only through ledger.services.post_entry.
-    balance = models.PositiveBigIntegerField(default=0)
+    balance = models.PositiveBigIntegerField("bonuses", default=0)
     referral_code = models.CharField(max_length=20, unique=True, default=generate_referral_code)
     referred_by = models.ForeignKey(
         "self", on_delete=models.SET_NULL, null=True, blank=True, related_name="referrals"

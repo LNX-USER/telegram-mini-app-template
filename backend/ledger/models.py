@@ -6,10 +6,8 @@ class Entry(models.Model):
     """One change of a balance. Entries are only added, never edited."""
 
     class Kind(models.TextChoices):
-        PURCHASE = "purchase"
         SPEND = "spend"
         REFUND = "refund"
-        DAILY = "daily"
         REFERRAL = "referral"
         ADJUSTMENT = "adjustment"
 
@@ -17,7 +15,7 @@ class Entry(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="entries"
     )
     kind = models.CharField(max_length=16, choices=Kind)
-    amount = models.BigIntegerField(help_text="Coins. Negative when they leave the balance.")
+    amount = models.BigIntegerField(help_text="Bonuses. Negative when they leave the balance.")
     balance_after = models.PositiveBigIntegerField()
     # Names the event behind the entry, for example "order:42".
     # Being unique, it stops the same event from paying twice.

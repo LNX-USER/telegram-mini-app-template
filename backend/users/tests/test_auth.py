@@ -1,7 +1,7 @@
 from unittest import mock
 
 from django.conf import settings
-from django.test import TestCase, override_settings
+from django.test import TestCase
 
 from telegram.init_data import sign_init_data
 from users.models import CustomUser
@@ -24,7 +24,7 @@ class SignInTest(AppTestCase):
     def test_the_first_request_creates_the_user(self):
         profile = self.open_app(ANN | {"photo_url": "https://t.me/ann.jpg"}).json()
         self.assertEqual((profile["telegram_id"], profile["username"]), (1001, "ann"))
-        self.assertEqual((profile["avatar"], profile["balance"]), ("https://t.me/ann.jpg", 0))
+        self.assertEqual((profile["avatar"], profile["bonuses"]), ("https://t.me/ann.jpg", 0))
 
     def test_a_known_user_costs_one_query(self):
         self.open_app()
@@ -61,28 +61,18 @@ class InviteTest(AppTestCase):
         self.inviter = CustomUser.objects.create_user(5)
         self.link = f"ref_{self.inviter.referral_code}"
 
-    def inviter_balance(self):
-        self.inviter.refresh_from_db()
-        return self.inviter.balance
+    def inviter_of(self, pk):
+        return CustomUser.objects.get(pk=pk).referred_by
 
-    def test_the_inviter_gets_the_bonus_once(self):
-        for _ in range(2):
-            self.open_app(start_param=self.link)
-        self.assertEqual(CustomUser.objects.get(pk=1001).referred_by, self.inviter)
-        self.assertEqual(self.inviter_balance(), settings.REFERRAL_BONUS)
+    def test_an_invite_link_names_the_inviter(self):
+        self.open_app(start_param=self.link)
+        self.assertEqual(self.inviter_of(1001), self.inviter)
 
     def test_an_existing_user_cannot_be_invited(self):
         self.open_app()
         self.open_app(start_param=self.link)
-        self.assertIsNone(CustomUser.objects.get(pk=1001).referred_by)
-        self.assertEqual(self.inviter_balance(), 0)
+        self.assertIsNone(self.inviter_of(1001))
 
     def test_nobody_invites_themselves(self):
         self.open_app({"id": 5}, start_param=self.link)
-        self.assertEqual(self.inviter_balance(), 0)
-
-    @override_settings(REFERRAL_BONUS=0)
-    def test_the_bonus_can_be_turned_off(self):
-        self.open_app(start_param=self.link)
-        self.assertEqual(CustomUser.objects.get(pk=1001).referred_by, self.inviter)
-        self.assertEqual(self.inviter_balance(), 0)
+        self.assertIsNone(self.inviter_of(5))
