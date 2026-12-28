@@ -4,7 +4,7 @@ from django.test import override_settings
 
 from shop.models import Order
 from shop.services.orders import mark_paid, move_to_step
-from shop.texts import EN, RU
+from shop.texts import EN, RU, text
 from telegram.bot_api import Message, TelegramError, background
 
 from .base import CART, ShopTestCase
@@ -21,7 +21,7 @@ class NotificationsTest(ShopTestCase):
     def test_a_paid_order_is_announced_once(self):
         code, sent = self.pay(comment="Ring twice")
         number = Order.objects.get().pk
-        words = EN["paid_goods"].format(number=number, items="2 × Latte\n1 × Croissant")
+        words = text("paid_goods", "en", number=number, items="2 × Latte\n1 × Croissant")
         self.assertEqual(sent[0], Message(1, words))
         report = (
             f"New order {number}\n2 × Latte\n1 × Croissant\nTotal: 12.40 USD, paid by card\n"
@@ -34,7 +34,7 @@ class NotificationsTest(ShopTestCase):
 
     def test_the_buyer_reads_in_the_language_of_the_order(self):
         _, sent = self.pay({"guide": 1}, "stars", language="ru")
-        self.assertEqual(sent[0], Message(1, RU["paid_digital"].format(title="Гид")))
+        self.assertEqual(sent[0], Message(1, text("paid_digital", "ru", title="Гид")))
         self.assertIn("Total: 150 Stars", sent[1].text)
 
     def test_admins_see_how_much_ton_came(self):
@@ -49,7 +49,7 @@ class NotificationsTest(ShopTestCase):
         number = Order.objects.get().pk
         items = "2 × Latte\n1 × Croissant"
         expected = [
-            EN[key].format(number=number, items=items) for key in ("on_the_way", "delivered")
+            text(key, "en", number=number, items=items) for key in ("on_the_way", "delivered")
         ]
         self.assertEqual([message.text for message in sent], expected)
 
@@ -61,6 +61,9 @@ class NotificationsTest(ShopTestCase):
         [message] = sent
         self.assertEqual(message.picture, "https://shop.example/art/delivered.jpg")
         self.assertEqual(message.button, (EN["open_order"], f"https://shop.example/orders/{code}"))
+
+    def test_the_emoji_move_but_stay_plain_without_premium(self):
+        self.assertIn(">🎉</tg-emoji> <b>Order 5", text("delivered", "en", number=5, items=""))
 
     def test_words_of_the_buyer_cannot_break_the_message(self):
         _, sent = self.pay(comment="<b>2 & 3")
