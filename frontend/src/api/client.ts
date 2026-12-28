@@ -1,7 +1,7 @@
 import { language } from '@i18n/language';
 import { initData } from '@telegram/webApp';
 
-/** `code` is what the server says: "not_enough_coins", "blocked" and so on. */
+/** `code` is what the server says: "not_enough_bonuses", "blocked" and so on. */
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;

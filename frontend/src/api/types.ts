@@ -3,38 +3,70 @@ export interface User {
   username: string;
   first_name: string;
   avatar: string;
-  balance: number;
+  /** One bonus is worth one cent. */
+  bonuses: number;
   referral_code: string;
 }
+
+/** Goods are paid by card, TON or bonuses, digital things only for Stars. */
+export type Method = 'card' | 'ton' | 'bonuses' | 'stars';
 
 export interface AppConfig {
   /** True on a developer machine without a bot token. */
   emulator: boolean;
   bot_username: string;
+  currency: string;
+  /** Ways to pay for goods that are set up on this server. */
+  methods: Method[];
+  /** The price of 1 TON, only to show: the order carries the exact amount. */
+  ton_rate: string | null;
+  invite_bonus: number;
 }
-
-export type Method = 'stars' | 'coins' | 'ton';
 
 export interface Product {
   slug: string;
-  kind: 'coins' | 'item' | 'physical';
+  kind: 'goods' | 'digital';
   title: string;
   text: string;
   image: string;
-  coins: number;
+  /** In cents. */
+  price: number | null;
   price_stars: number | null;
-  price_coins: number | null;
-  /** A decimal string, so no digit is lost. */
-  price_ton: string | null;
   owned: boolean;
 }
 
+/** A part of a digital product. */
+export interface Chapter {
+  title: string;
+  note: string;
+  /** Null until the product is bought. */
+  text: string | null;
+}
+
+export type Step = 'making' | 'on_the_way' | 'delivered';
+
 export interface Order {
+  number: number;
   code: string;
   method: Method;
   status: 'pending' | 'paid' | 'refunding' | 'refunded';
+  /** Null for digital things, and before the payment or after a refund. */
+  step: Step | null;
+  /** In cents, for Stars in Stars. */
+  total: number;
+  ton_amount: string | null;
+  address: string;
+  comment: string;
+  created_at: string;
+  items: OrderItem[];
+}
+
+export interface OrderItem {
+  slug: string;
+  title: string;
+  image: string;
+  quantity: number;
   price: number;
-  coins: number;
 }
 
 export interface Transfer {
@@ -48,28 +80,6 @@ export interface Checkout {
   order: Order;
   invoice_link?: string;
   transfer?: Transfer;
-}
-
-export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
-
-export interface Chest {
-  available: boolean;
-  next_at: string;
-}
-
-export interface Prize {
-  coins: number;
-  rarity: Rarity;
-  balance: number;
-  next_at: string;
-}
-
-export interface Entry {
-  id: number;
-  kind: 'purchase' | 'spend' | 'refund' | 'daily' | 'referral' | 'adjustment';
-  amount: number;
-  balance_after: number;
-  created_at: string;
 }
 
 export interface Page<T> {

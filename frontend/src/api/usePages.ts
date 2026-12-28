@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { useLanguage } from '@i18n/language';
+
 import { api, ApiError } from './client';
 import type { Page } from './types';
 
@@ -14,6 +16,7 @@ interface State<T> {
 export function usePages<T>(first: string) {
   const [state, setState] = useState<State<T>>({ items: null, next: null, error: null });
   const [loading, setLoading] = useState(false);
+  const language = useLanguage();
 
   const load = useCallback(
     async (page: string) => {
@@ -34,10 +37,12 @@ export function usePages<T>(first: string) {
     [first],
   );
 
+  const reload = useCallback(() => load(first), [load, first]);
+
   useEffect(() => {
-    void load(first);
-  }, [load, first]);
+    void reload();
+  }, [reload, language]);
 
   const more = () => load(state.next ?? first);
-  return { ...state, loading, more };
+  return { ...state, loading, more, reload };
 }

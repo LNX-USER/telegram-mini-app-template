@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { useLanguage } from '@i18n/language';
+
 import { api, ApiError } from './client';
 
 interface State<T> {
@@ -7,10 +9,14 @@ interface State<T> {
   error: ApiError | null;
 }
 
-/** Loads one address. `reload` keeps the old data on the screen meanwhile. */
+/**
+ * Loads one address, and again in the new language when it changes.
+ * `reload` keeps the old data on the screen meanwhile.
+ */
 export function useResource<T>(path: string) {
   const [state, setState] = useState<State<T>>({ data: null, error: null });
   const version = useRef(0);
+  const language = useLanguage();
 
   const reload = useCallback(async () => {
     const started = ++version.current;
@@ -28,15 +34,9 @@ export function useResource<T>(path: string) {
     }
   }, [path]);
 
-  /** For news that came with another answer, so there is no need to ask again. */
-  const change = useCallback((update: (data: T) => T) => {
-    version.current++;
-    setState((old) => (old.data ? { ...old, data: update(old.data) } : old));
-  }, []);
-
   useEffect(() => {
     void reload();
-  }, [reload]);
+  }, [reload, language]);
 
-  return { ...state, reload, change };
+  return { ...state, reload };
 }

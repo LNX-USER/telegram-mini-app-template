@@ -11,9 +11,9 @@ const answer = (status: number, body: string) =>
 afterEach(() => vi.unstubAllGlobals());
 
 test('every request carries the signature of Telegram and the language', async () => {
-  answer(200, '{"balance":5}');
+  answer(200, '{"bonuses":5}');
 
-  expect(await api.get('me/')).toEqual({ balance: 5 });
+  expect(await api.get('me/')).toEqual({ bonuses: 5 });
 
   const [url, request] = vi.mocked(fetch).mock.calls[0];
   expect(url).toBe('/api/me/');
