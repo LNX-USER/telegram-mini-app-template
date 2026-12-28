@@ -1,27 +1,31 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 import type { Order } from '@api/types';
 import { useOnReturn } from '@api/useOnReturn';
 import { useResource } from '@api/useResource';
 
-import { isFinished } from './order';
+import { isFinished, isLate, pauseFor } from './order';
 
-/** A buyer looks at an unpaid order waiting for money, at a paid one for a courier. */
-const PAUSE_MS = { pending: 2_000, other: 8_000 };
+const FIRST_PAUSE_MS = 5_000;
 
 /** The order, asked for again while it can change and somebody is looking. */
 export function useLiveOrder(code: string) {
   const resource = useResource<Order>(`orders/${code}/`);
+  const [now, setNow] = useState(Date.now);
   const { data: order, reload } = resource;
   const finished = order !== null && isFinished(order);
-  const pause = order?.status === 'pending' ? PAUSE_MS.pending : PAUSE_MS.other;
+  const pause = order ? pauseFor(order, now) : FIRST_PAUSE_MS;
 
   useEffect(() => {
     if (finished) return;
-    const timer = setInterval(() => void (document.hidden || reload()), pause);
-    return () => clearInterval(timer);
-  }, [finished, pause, reload]);
+    const timer = setTimeout(() => {
+      setNow(Date.now());
+      if (!document.hidden) void reload();
+    }, pause);
+    return () => clearTimeout(timer);
+    // Every tick starts the next one.
+  }, [finished, now, pause, reload]);
   useOnReturn(reload);
 
-  return resource;
+  return { ...resource, late: order !== null && isLate(order, now) };
 }

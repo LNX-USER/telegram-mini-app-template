@@ -16,12 +16,12 @@ import { Steps } from './Steps';
 
 export function OrderStatus() {
   const { code = '' } = useParams();
-  const { data: order, error, reload } = useLiveOrder(code);
-  if (order) return <Status order={order} />;
+  const { data: order, error, late, reload } = useLiveOrder(code);
+  if (order) return <Status order={order} late={late} />;
   return error && <LoadError error={error} onRetry={() => void reload()} />;
 }
 
-function Status({ order }: { order: Order }) {
+function Status({ order, late }: { order: Order; late: boolean }) {
   const t = useMessages();
   const navigate = useNavigate();
   const state = stateOf(order);
@@ -47,12 +47,13 @@ function Status({ order }: { order: Order }) {
       <Top>
         <div className={styles.header}>
           <div role="status">
-            <h1>{t.order.title[state]}</h1>
-            <p>{t.order.text[state]}</p>
+            <h1>{late ? t.order.late : t.order.title[state]}</h1>
+            {!late && <p>{t.order.text[state]}</p>}
           </div>
           <img src="/art/order.svg" alt="" />
         </div>
       </Top>
+      {late && <p className={styles.late}>{t.order.lateText}</p>}
       {order.step && <Steps current={order.step} />}
       <Contents order={order} />
     </>

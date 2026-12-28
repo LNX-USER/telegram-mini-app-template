@@ -20,6 +20,17 @@
   width: 12.5rem;
 }
 
+.late {
+  padding: 0 1rem 0.5rem;
+  text-wrap: pretty;
+}
+
+@media (width < 24rem) {
+  .header img {
+    width: 10.5rem;
+  }
+}
+
 /* The text and the picture stand side by side when there is room for both. */
 @media (width < 22.5rem) {
   .header {

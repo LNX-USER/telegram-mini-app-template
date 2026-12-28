@@ -18,7 +18,6 @@
   gap: 0 0.5rem;
   padding: 0.5rem 0;
   border-top: 1px solid var(--line);
-  animation: arrive 0.25s;
 }
 
 .log span {
@@ -29,10 +28,4 @@
   min-width: 0;
   font-weight: 500;
   overflow-wrap: anywhere;
-}
-
-@keyframes arrive {
-  from {
-    opacity: 0;
-  }
 }

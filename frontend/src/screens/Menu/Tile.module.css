@@ -24,6 +24,13 @@
   aspect-ratio: 1 / 1.1;
   padding: 0.375rem 0 1.75rem;
   object-fit: contain;
+  transform-origin: top;
+  transition: scale 0.2s;
+}
+
+/* The counter is wider than the plus, the picture makes room for it. */
+.picked img {
+  scale: 0.84;
 }
 
 .counter {

@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import type { Method } from '@api/types';
-import { type CartLine, clearCart } from '@cart/cart';
+import type { CartLine } from '@cart/cart';
 import { Price } from '@components/Price/Price';
 import { useMessages, useNumber } from '@i18n/messages';
+import { unfinishedPurchase } from '@payments/attempt';
 import { methodsFor } from '@payments/methods';
 import { usePayment } from '@payments/usePayment';
 import { useSession } from '@session/context';
@@ -27,8 +27,8 @@ export function CheckoutForm({ lines, total }: { lines: CartLine[]; total: numbe
   const navigate = useNavigate();
   const { config, user } = useSession();
   const [address, setAddress] = useState(() => recall(ADDRESS, ''));
-  const [comment, setComment] = useState('');
-  const [picked, setPicked] = useState<Method>();
+  const [comment, setComment] = useState(() => unfinishedPurchase()?.comment ?? '');
+  const [picked, setPicked] = useState(() => unfinishedPurchase()?.method);
   const [incomplete, setIncomplete] = useState(false);
   const addressInput = useRef<HTMLInputElement>(null);
 
@@ -36,10 +36,9 @@ export function CheckoutForm({ lines, total }: { lines: CartLine[]; total: numbe
   const methods = methodsFor(total, config, user);
   const method = picked && methods.includes(picked) ? picked : methods.at(0);
 
-  const { waiting, problem, start } = usePayment((order) => {
-    clearCart();
-    return navigate(`/orders/${order.code}`, { replace: true });
-  });
+  const { waiting, problem, start } = usePayment((order) =>
+    navigate(`/orders/${order.code}`, { replace: true }),
+  );
 
   function submit() {
     if (!method) return;

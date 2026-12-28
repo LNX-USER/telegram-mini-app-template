@@ -12,7 +12,7 @@ export function Invite() {
   const money = useMoney();
   const { user, config } = useSession();
   const { bot_username, invite_bonus } = config;
-  if (!bot_username) return null;
+  if (!bot_username || !invite_bonus) return null;
 
   const link = `https://t.me/${bot_username}?startapp=ref_${user.referral_code}`;
   return (

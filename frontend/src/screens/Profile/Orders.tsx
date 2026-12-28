@@ -9,6 +9,8 @@ import { Thumb } from '@components/Thumb/Thumb';
 import { errorText, useMessages } from '@i18n/messages';
 import { isUnderWay } from '@orders/order';
 import { useOrderPrice } from '@orders/useOrderPrice';
+import { isUnsent } from '@payments/unsent';
+import { useOnSent } from '@payments/usePayment';
 
 import styles from './Orders.module.css';
 import profileStyles from './Profile.module.css';
@@ -19,11 +21,15 @@ export function Orders() {
   const back = useBack();
   const { items, next, error, loading, more, reload } = usePages<Order>('orders/');
   useOnReturn(reload);
+  useOnSent(reload);
+  const shown = items?.filter(
+    ({ code, status }) => status !== 'pending' || !isUnsent(code),
+  );
 
   return (
     <section className={profileStyles.section} aria-busy={loading}>
       <h2>{profile.orders}</h2>
-      {items?.length === 0 && (
+      {shown?.length === 0 && (
         <>
           <p>{profile.noOrders}</p>
           <Button look="quiet" onClick={back}>
@@ -32,7 +38,7 @@ export function Orders() {
         </>
       )}
       <List>
-        {items?.map((order) => (
+        {shown?.map((order) => (
           <OrderRow key={order.code} order={order} />
         ))}
       </List>

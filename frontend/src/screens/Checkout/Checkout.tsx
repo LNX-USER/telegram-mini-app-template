@@ -8,16 +8,22 @@ import { useFrame } from '@telegram/hooks';
 import { CheckoutForm } from './CheckoutForm';
 
 export function Checkout() {
-  const { lines, total } = useCart();
-  return lines.length > 0 ? <CheckoutForm lines={lines} total={total} /> : <Empty />;
+  const { items, lines, total } = useCart();
+  if (lines.length > 0) return <CheckoutForm lines={lines} total={total} />;
+  // What the buyer has put into the cart is there, but none of it is on the menu any more.
+  return <Empty soldOut={Object.keys(items).length > 0} />;
 }
 
-function Empty() {
+function Empty({ soldOut }: { soldOut: boolean }) {
   const { cart } = useMessages();
   const back = useBack();
   useFrame('field', 'field');
   return (
-    <Poster title={cart.empty} text={cart.emptyText} art="empty">
+    <Poster
+      title={soldOut ? cart.soldOut : cart.empty}
+      text={soldOut ? cart.soldOutText : cart.emptyText}
+      art="empty"
+    >
       <Button onClick={back}>{cart.openMenu}</Button>
     </Poster>
   );

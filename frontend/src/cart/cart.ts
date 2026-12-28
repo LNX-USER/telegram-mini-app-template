@@ -36,6 +36,10 @@ export function setQuantity(slug: string, quantity: number) {
   save(next);
 }
 
+export const sameCart = (a: Cart, b: Cart) =>
+  Object.keys(a).length === Object.keys(b).length &&
+  Object.entries(a).every(([slug, quantity]) => b[slug] === quantity);
+
 export const clearCart = () => save({});
 
 /** What can still be bought: goods that are no longer sold drop out. */

@@ -10,7 +10,7 @@ const steps: Record<Step, string> = {
 };
 
 const statuses: Record<Order['status'], string> = {
-  pending: 'Waiting for the payment',
+  pending: 'Checking the payment',
   paid: 'Paid',
   refunding: 'The money is on its way back',
   refunded: 'Refunded',
@@ -36,6 +36,8 @@ export const en = {
     title: 'Your order',
     empty: 'Nothing here yet',
     emptyText: 'Add a coffee and it will show up in your order.',
+    soldOut: 'Just sold out',
+    soldOutText: 'What you picked has gone off sale. Have a look at what else there is.',
     openMenu: 'Open the menu',
     total: 'Total',
     address: 'Address',
@@ -53,6 +55,10 @@ export const en = {
     waiting: 'Waiting for the payment',
     cancelled: 'Payment cancelled. Nothing was charged.',
     failed: 'The payment did not go through. Nothing was charged.',
+    wrongNetwork:
+      'The wallet is in another TON network. Switch it or connect another wallet. Nothing was charged.',
+    walletRefused:
+      'This wallet cannot make the payment. Connect another one. Nothing was charged.',
   },
   order: {
     number: (n: number) => `Order ${n}`,
@@ -74,13 +80,17 @@ export const en = {
       refunded: 'The same way you paid.',
       refunding: 'It takes a few minutes.',
     },
+    late: 'We have not seen the payment',
+    lateText:
+      'Did the wallet send it? Then leave it as it is: we keep looking, and this page will change by itself. If nothing happens within an hour, write to support with the order number. If the wallet sent nothing, order again.',
     toMenu: 'Back to the menu',
     open: 'Open',
   },
   digital: {
     buy: (stars: string) => `Buy for ${stars} Stars`,
     andMore: (n: number) => `and ${n} more`,
-    pending: 'The payment is on its way. Come back in a minute.',
+    pending: 'The payment is on its way. It will open right here.',
+    late: 'We have not seen the payment. If the Stars are gone, write to support, otherwise try again.',
   },
   profile: {
     bonuses: (n: number, text: string) => `${text} ${bonuses(n)}`,
