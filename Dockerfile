@@ -4,11 +4,11 @@ RUN pip install --no-cache-dir "uv>=0.11,<0.12"
 WORKDIR /app
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
 COPY pyproject.toml uv.lock ./
-RUN uv sync --locked --no-dev
+RUN uv sync --locked --no-dev --no-cache
 COPY backend backend
 COPY bot bot
 RUN DJANGO_DEBUG=1 python backend/manage.py collectstatic --noinput
-RUN useradd app && install -d -o app /data
+RUN useradd -m app && install -d -o app /data
 USER app
 WORKDIR /app/backend
 
