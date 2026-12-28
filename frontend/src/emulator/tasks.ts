@@ -7,7 +7,7 @@ export const TASKS = {
     title: 'Order a coffee and pay by card',
     file: 'backend/shop/services/card.py',
   },
-  ton: { title: 'Pay for an order with TON', file: 'backend/shop/services/ton.py' },
+  ton: { title: 'Pay for an order with Gram', file: 'backend/shop/services/ton.py' },
   stars: { title: 'Buy the guide for Stars', file: 'backend/shop/services/stars.py' },
   refund: { title: 'Refund it in the admin', file: 'backend/shop/services/refunds.py' },
   delivered: {

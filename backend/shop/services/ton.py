@@ -117,7 +117,7 @@ def waiting_orders() -> QuerySet[Order]:
 
 def find_problem(order: Order, amount: int, sent_at: int) -> str:
     """Why this transfer does not pay the order. Empty when it does."""
-    came = f"{(Decimal(amount) / NANO).normalize():f} TON came"
+    came = f"{(Decimal(amount) / NANO).normalize():f} GRAM came"
     if amount < nanotons(order):
         return f"{came}, the price is {order.ton_amount.normalize():f}"
     if sent_at > (order.created_at + PRICE_HOLDS).timestamp():

@@ -24,7 +24,7 @@ export function PayWith({ methods, value, total, onChange }: Props) {
 
   const prices: Partial<Record<Method, string>> = {
     card: money(total),
-    ton: ton === null ? '' : `${format(ton)} TON`,
+    ton: ton === null ? '' : `${format(ton)} GRAM`,
     bonuses: cart.bonusesOf(format(total), format(user.bonuses)),
   };
 

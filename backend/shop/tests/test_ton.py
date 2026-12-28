@@ -182,8 +182,8 @@ class TonTest(ShopTestCase):
         reports = [
             f"{order} is not paid: {problem}. Return the money or settle it with the buyer."
             for problem in (
-                "3.9 TON came later than an hour after the checkout",
-                "1.5 TON came, the price is 3.9",
+                "3.9 GRAM came later than an hour after the checkout",
+                "1.5 GRAM came, the price is 3.9",
             )
         ]
         self.assertEqual(sent, [(8, report) for report in reports])

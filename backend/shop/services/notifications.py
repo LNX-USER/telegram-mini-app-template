@@ -48,5 +48,5 @@ def total_for_admin(order: Order) -> str:
         return f"{order.total} Stars"
     money = f"{order.total / 100:.2f} {settings.CURRENCY}"
     if order.method == Order.Method.TON:
-        return f"{money}, paid {order.ton_amount.normalize():f} TON"
+        return f"{money}, paid {order.ton_amount.normalize():f} GRAM"
     return f"{money}, paid by {order.get_method_display().lower()}"

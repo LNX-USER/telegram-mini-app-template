@@ -38,7 +38,7 @@ class NotificationsTest(ShopTestCase):
 
     def test_admins_see_how_much_ton_came(self):
         _, sent = self.pay(method="ton")
-        self.assertIn("Total: 12.40 USD, paid 3.9 TON", sent[1][1])
+        self.assertIn("Total: 12.40 USD, paid 3.9 GRAM", sent[1][1])
 
     def test_every_new_step_is_announced_once(self):
         code, _ = self.pay()

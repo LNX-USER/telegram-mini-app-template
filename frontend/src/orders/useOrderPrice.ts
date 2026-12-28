@@ -14,7 +14,7 @@ export function useOrderPrice() {
   /** What has really left the buyer. */
   function totalOf(order: Order) {
     if (order.method === 'ton' && order.ton_amount) {
-      return `${format(Number(order.ton_amount))} TON`;
+      return `${format(Number(order.ton_amount))} GRAM`;
     }
     if (order.method === 'bonuses') {
       return profile.bonuses(order.total, format(order.total));
