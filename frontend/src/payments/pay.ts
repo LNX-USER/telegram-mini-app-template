@@ -2,6 +2,10 @@ import { api } from '@api/client';
 import type { Checkout, Method, Order } from '@api/types';
 import { openInvoice } from '@telegram/webApp';
 
+import { endAttempt, keyOf } from './attempt';
+import { markUnsent } from './unsent';
+import type { NotSent } from './wallet';
+
 export interface Purchase {
   items: { slug: string; quantity: number }[];
   method: Method;
@@ -11,7 +15,7 @@ export interface Purchase {
 
 export interface Payment {
   /** "pending" means that the money is on its way, the order will know. */
-  result: 'paid' | 'pending' | 'cancelled' | 'failed';
+  result: 'paid' | 'pending' | 'failed' | NotSent;
   order: Order;
 }
 
@@ -32,8 +36,23 @@ async function confirm(order: Order): Promise<Payment> {
   return { result: 'pending', order };
 }
 
+async function checkOut(purchase: Purchase): Promise<Checkout> {
+  const send = () => api.post<Checkout>('orders/', { ...purchase, key: keyOf(purchase) });
+  const checkout = await send();
+  const { order, invoice_link, transfer } = checkout;
+  if (order.status === 'paid' || invoice_link || transfer) return checkout;
+  // An old attempt that cannot be paid any more, its price in TON holds for an hour.
+  endAttempt(purchase);
+  return send();
+}
+
 export async function pay(purchase: Purchase, emulator: boolean): Promise<Payment> {
-  const checkout = await api.post<Checkout>('orders/', purchase);
+  const payment = await takeMoney(await checkOut(purchase), emulator);
+  if (payment.result === 'paid' || payment.result === 'pending') endAttempt(purchase);
+  return payment;
+}
+
+async function takeMoney(checkout: Checkout, emulator: boolean): Promise<Payment> {
   const { order, invoice_link, transfer } = checkout;
   if (order.status === 'paid') return { result: 'paid', order };
 
@@ -48,7 +67,9 @@ export async function pay(purchase: Purchase, emulator: boolean): Promise<Paymen
     } else {
       // The wallet library is large, so it is loaded only when somebody pays with it.
       const { sendTransfer } = await import('./wallet');
-      if (!(await sendTransfer(transfer))) return { result: 'cancelled', order };
+      const answer = await sendTransfer(transfer);
+      markUnsent(order.code, answer !== 'sent');
+      if (answer !== 'sent') return { result: answer, order };
     }
     return confirm(order);
   }

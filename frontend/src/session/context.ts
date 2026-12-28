@@ -6,7 +6,7 @@ export interface Session {
   user: User;
   config: AppConfig;
   products: Product[];
-  /** Asks the server for the bonuses and the products again, after a payment for example. */
+  /** Asks the server for everything here again, after a payment for example. */
   refresh: () => Promise<void>;
 }
 

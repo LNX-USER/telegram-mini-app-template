@@ -7,6 +7,7 @@ import { type InvoiceStatus, openInvoice } from '@telegram/webApp';
 import { pay } from './pay';
 
 vi.mock('@telegram/webApp', () => ({ initData: '', openInvoice: vi.fn() }));
+vi.mock('@session/remember', () => ({ recall: () => null, remember: vi.fn() }));
 vi.mock('@i18n/language', () => ({ language: () => 'en' }));
 
 const get = vi.spyOn(api, 'get');
@@ -66,4 +67,15 @@ test('a payment nobody has confirmed yet is pending', async () => {
   get.mockResolvedValue(order('stars', 'pending'));
 
   expect(await payInWindow('stars', 'paid')).toBe('pending');
+});
+
+test('an old attempt that cannot be paid any more makes place for a new one', async () => {
+  post
+    .mockResolvedValueOnce({ order: order('ton', 'pending') })
+    .mockResolvedValueOnce({ order: order('ton', 'paid') });
+
+  expect((await buy('ton')).result).toBe('paid');
+
+  const keys = post.mock.calls.map(([, body]) => (body as { key: string }).key);
+  expect(keys[0]).not.toBe(keys[1]);
 });

@@ -13,12 +13,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const config = useResource<AppConfig>('config/');
   const me = useResource<User>('me/');
   const products = useResource<Product[]>('products/');
+  const { reload: reloadConfig } = config;
   const { reload: reloadMe } = me;
   const { reload: reloadProducts } = products;
 
   const refresh = useCallback(async () => {
-    await Promise.all([reloadMe(), reloadProducts()]);
-  }, [reloadMe, reloadProducts]);
+    await Promise.all([reloadConfig(), reloadMe(), reloadProducts()]);
+  }, [reloadConfig, reloadMe, reloadProducts]);
   useOnReturn(refresh);
 
   const session = useMemo(
