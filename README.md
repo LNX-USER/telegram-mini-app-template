@@ -1,11 +1,11 @@
-![Telegram Mini App template: a treasure chest and a shop on two phones](docs/images/cover.png)
+![Telegram Mini App template: a coffee shop menu and an order status on two phones](docs/images/cover.png)
 
 # Telegram Mini App template
 
 [![CI](https://github.com/LNX-USER/telegram-mini-app-template/actions/workflows/ci.yml/badge.svg)](https://github.com/LNX-USER/telegram-mini-app-template/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-A working Telegram Mini App with a Django API, a React app and an aiogram bot: sign in, payments and an admin are already done, you add your idea.
+A working Telegram Mini App with a Django API, a React app and an aiogram bot: a coffee shop with sign in, payments and an admin that are already done, you turn it into your idea.
 
 [Русская версия](README.ru.md)
 
@@ -21,7 +21,7 @@ Or `docker compose up`, if you would rather install nothing but Docker.
 
 Open http://localhost:5173. You get a Telegram emulator with the app inside and a checklist of things to try. No bot token, no phone, no real money.
 
-![The emulator: the chest opens, then coins and a crown are bought in the shop](docs/images/demo.gif)
+![The emulator: a menu, an order of coffee and its status](docs/images/demo.gif)
 
 You need Node 22 and either [uv](https://docs.astral.sh/uv/) or Python 3.13. uv is the default, `python dev.py --with poetry` and `--with pip` work as well. If you have uv but no Python, run `uv run dev.py`.
 
@@ -30,11 +30,14 @@ You need Node 22 and either [uv](https://docs.astral.sh/uv/) or Python 3.13. uv 
 | Feature | Where it lives |
 | --- | --- |
 | Sign in by Telegram's signature, no tokens to store | `backend/telegram/init_data.py`, `backend/users/authentication.py` |
-| Telegram Stars, with refunds from the admin | `backend/shop/services/stars.py`, `bot/handlers/payments.py` |
-| TON Connect payments for physical goods | `backend/shop/services/ton.py`, `frontend/src/payments/wallet.ts` |
-| Coin balance where every change is a record | `backend/ledger/` |
-| Invite links with a bonus | `backend/users/services.py` |
-| Free daily chest in 3D | `backend/rewards/`, `frontend/src/chest/` |
+| A menu, a cart and an address at checkout | `frontend/src/screens/Menu/`, `frontend/src/screens/Checkout/` |
+| Card payments through a Telegram payment provider | `backend/shop/services/card.py`, `bot/handlers/payments.py` |
+| TON Connect payments at a live rate | `backend/shop/services/ton.py`, `frontend/src/payments/wallet.ts` |
+| A digital guide for Telegram Stars that opens in the app | `backend/shop/services/stars.py`, `frontend/src/screens/Digital/` |
+| Order status moved in the admin and reported by the bot | `backend/shop/services/notifications.py`, `frontend/src/screens/OrderStatus/` |
+| Refunds from the admin | `backend/shop/services/refunds.py` |
+| Bonuses that pay for orders, every change is a record | `backend/ledger/` |
+| Invite links, the bonus comes after the friend pays | `backend/shop/services/bonuses.py` |
 | Admin for products, orders and users | `admin.py` in each app |
 | Broadcast to everyone from the bot | `bot/handlers/broadcast.py` |
 | Light and dark theme, English and Russian | `frontend/src/styles/tokens.css`, `frontend/src/i18n/` |
@@ -42,7 +45,7 @@ You need Node 22 and either [uv](https://docs.astral.sh/uv/) or Python 3.13. uv 
 | Tests and CI | `tests/` next to the code, `.github/workflows/ci.yml` |
 | Deploy with one command, https included | `compose.prod.yml` |
 
-![The chest, the shop, a purchase and the profile in the light and dark themes](docs/images/screens.webp)
+![The menu, an order and its status in the light and dark themes](docs/images/screens.webp)
 
 ## How it works
 
@@ -52,7 +55,7 @@ flowchart LR
     tg -->|commands, payments| bot["aiogram bot"]
     app -->|signed requests| api["Django API"]
     bot -->|shared secret| api
-    api -->|invoices, refunds| tg
+    api -->|invoices, messages, refunds| tg
     api --> db[("Postgres")]
 ```
 
@@ -62,19 +65,19 @@ Telegram signs the data of the person who opened the app. The app sends it with 
 
 Open the project in Claude Code, Cursor or Codex and paste one of these.
 
-**A shop**
+**A flower shop**
 
-> Read AGENTS.md. Turn this into a coffee shop: remove the daily chest, make the shop the first screen, replace the demo products with four kinds of beans paid in TON. Keep the delivery field. Run all the checks when you finish.
+> Read AGENTS.md. Turn the coffee shop into a flower shop: six bouquets in place of the menu, new pictures and colours, a delivery date and a card with a message at checkout. Keep the payments and the order steps. Run all the checks when you finish.
 
 **Bookings for a salon**
 
-> Read AGENTS.md. Make a booking app for a beauty salon in place of the chest and the shop: services, masters and free time slots are edited in the admin, the client picks a slot and pays at the salon. Two people must not get the same slot, write a test for that.
+> Read AGENTS.md. Make a booking app for a beauty salon in place of the menu and the cart: services, masters and free time slots are edited in the admin, the client picks a slot and pays a deposit by card. Two people must not get the same slot, write a test for that.
 
-**A game with a leaderboard**
+**A paid course**
 
-> Read AGENTS.md. Replace the chest with a simple tapping game. The server counts the coins and limits them per day, all through post_entry. Add a Leaderboard tab with the top 50 and my own place. Test the limit.
+> Read AGENTS.md. Turn the guide into a course of video lessons sold for Stars, with access for 30 days. After that the lessons close and can be bought again. Remove the menu and the cart. Test that access ends on time.
 
-The recipes in [AGENTS.md](AGENTS.md#recipes) cover the usual steps: add a product, a screen, an endpoint or a bot command, remove the chest or the shop.
+The recipes in [AGENTS.md](AGENTS.md#recipes) cover the usual steps: add a product, a screen, an endpoint or a bot command, repaint the app, keep only the payments or remove the shop.
 
 ## If you are an AI agent
 
