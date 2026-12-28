@@ -7,7 +7,7 @@
 
 A working Telegram Mini App with a Django API, a React app and an aiogram bot: a coffee shop with sign in, payments and an admin that are already done, you turn it into your idea.
 
-Try it in Telegram: [@cornercoffeebot](https://t.me/cornercoffeebot). It is a demo, so no real payments are taken.
+Try it in Telegram: [@cornercoffeebot](https://t.me/cornercoffeebot). It is a demo: nothing is delivered. The card is a test one, but Stars and Gram are real.
 
 [Русская версия](README.ru.md)
 
@@ -34,7 +34,7 @@ You need Node 22 and either [uv](https://docs.astral.sh/uv/) or Python 3.13. uv 
 | Sign in by Telegram's signature, no tokens to store | `backend/telegram/init_data.py`, `backend/users/authentication.py` |
 | A menu, a cart and an address at checkout | `frontend/src/screens/Menu/`, `frontend/src/screens/Checkout/` |
 | Card payments through a Telegram payment provider | `backend/shop/services/card.py`, `bot/handlers/payments.py` |
-| TON Connect payments at a live rate | `backend/shop/services/ton.py`, `frontend/src/payments/wallet.ts` |
+| Payments in Gram, the coin of TON, through TON Connect at a live rate | `backend/shop/services/ton.py`, `frontend/src/payments/wallet.ts` |
 | A digital guide for Telegram Stars that opens in the app | `backend/shop/services/stars.py`, `frontend/src/screens/Digital/` |
 | Order status moved in the admin and reported by the bot | `backend/shop/services/notifications.py`, `frontend/src/screens/OrderStatus/` |
 | Refunds from the admin | `backend/shop/services/refunds.py` |

@@ -7,7 +7,7 @@
 
 Рабочее мини-приложение для Telegram: API на Django, приложение на React и бот на aiogram. Это кофейня, в которой вход, оплата и админка уже готовы. С тебя идея.
 
-Попробовать в Telegram: [@cornercoffeebot](https://t.me/cornercoffeebot). Это демо, настоящих оплат в нём нет.
+Попробовать в Telegram: [@cornercoffeebot](https://t.me/cornercoffeebot). Это демо, заказ не приедет. Карта тестовая, а Stars и Gram настоящие.
 
 [English version](README.md)
 
@@ -34,7 +34,7 @@ python dev.py
 | Вход по подписи Telegram, токены хранить не надо | `backend/telegram/init_data.py`, `backend/users/authentication.py` |
 | Меню, корзина и адрес при заказе | `frontend/src/screens/Menu/`, `frontend/src/screens/Checkout/` |
 | Оплата картой через платёжного провайдера Telegram | `backend/shop/services/card.py`, `bot/handlers/payments.py` |
-| Оплата в TON через TON Connect по живому курсу | `backend/shop/services/ton.py`, `frontend/src/payments/wallet.ts` |
+| Оплата в Gram, монете сети TON, через TON Connect по живому курсу | `backend/shop/services/ton.py`, `frontend/src/payments/wallet.ts` |
 | Цифровой гид за Telegram Stars, открывается прямо в приложении | `backend/shop/services/stars.py`, `frontend/src/screens/Digital/` |
 | Статус заказа меняют в админке, а бот сообщает о нём | `backend/shop/services/notifications.py`, `frontend/src/screens/OrderStatus/` |
 | Возвраты из админки | `backend/shop/services/refunds.py` |
