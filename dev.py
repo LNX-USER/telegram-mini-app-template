@@ -9,6 +9,7 @@ import argparse
 import os
 import secrets
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -58,6 +59,8 @@ def install_python(manager: str) -> Path:
         sys.exit("Python 3.13 or newer is needed. Or install uv, it brings its own Python.")
     if not python.exists():
         run(sys.executable, "-m", "venv", ROOT / ".venv")
+    # A .venv made by uv comes without pip.
+    run(python, "-m", "ensurepip", "--default-pip")
     run(python, "-m", "pip", "install", "--quiet", "-r", "requirements.txt")
     return python
 
@@ -117,6 +120,8 @@ def prepare(manager: str) -> Path:
 
 
 def serve(python: Path, open_browser: bool) -> None:
+    # A plain kill must stop the servers too, not only Ctrl+C.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit())
     # Vite is started without yarn in between, so it can be stopped.
     vite = ["node", "node_modules/vite/bin/vite.js", "--host", "127.0.0.1", "--strictPort"]
     processes = {
