@@ -138,7 +138,7 @@ SPECTACULAR_SETTINGS = {
 
 # Telegram does not renew init data while the app is open, so this is how long
 # one visit can last.
-TELEGRAM_AUTH_MAX_AGE_SECONDS = env_int("TELEGRAM_AUTH_MAX_AGE_SECONDS", 86_400)
+TELEGRAM_AUTH_MAX_AGE_SECONDS = 86_400
 
 # Coins for inviting a friend. 0 turns the bonus off.
 REFERRAL_BONUS = env_int("REFERRAL_BONUS", 50)
@@ -146,6 +146,8 @@ REFERRAL_BONUS = env_int("REFERRAL_BONUS", 50)
 # Physical goods can be paid in TON. An empty wallet turns this off.
 TON_WALLET = env("TON_WALLET")
 TON_NETWORK = env("TON_NETWORK", "mainnet")
+if TON_NETWORK not in ("mainnet", "testnet"):
+    raise ImproperlyConfigured("TON_NETWORK must be mainnet or testnet.")
 TONCENTER_API_KEY = env("TONCENTER_API_KEY")
 
 CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")

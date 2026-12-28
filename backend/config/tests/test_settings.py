@@ -36,6 +36,10 @@ class SettingsTest(SimpleTestCase):
                 result = self.manage("check", **READY | {name: ""})
                 self.assertIn(f"Set {name} in .env", result.stderr)
 
+    def test_an_unknown_ton_network_stops_the_start(self):
+        self.assertIn("TON_NETWORK", self.manage("check", **READY, TON_NETWORK="main").stderr)
+        self.assertEqual(self.manage("check", **READY, TON_NETWORK="testnet").returncode, 0)
+
     def test_production_passes_the_check_of_django(self):
         result = self.manage("check", "--deploy", "--fail-level", "WARNING", **READY)
         self.assertEqual(result.returncode, 0, result.stderr)
