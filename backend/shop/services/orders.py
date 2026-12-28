@@ -1,101 +1,77 @@
+"""What happens to an order after checkout."""
+
+from functools import partial
+
 from django.db import transaction
+from django.db.models import Prefetch, QuerySet
 from django.utils import timezone
 
-from config.errors import Refusal
-from ledger.models import Entry
-from ledger.services import post_entry
-from shop.models import Order, Product
-from users.models import CustomUser
+from shop.models import Order, OrderItem, Product
 
-NANO = 10**9
+from . import bonuses, notifications
+
+ORDER_ITEMS = Prefetch("items", OrderItem.objects.select_related("product"))
 
 
-def price_of(product: Product, method: str) -> int:
-    """In Stars, coins or nanotons. The constraints of Product say what may have which price."""
-    price = {
-        Order.Method.STARS: product.price_stars,
-        Order.Method.COINS: product.price_coins,
-        Order.Method.TON: int((product.price_ton or 0) * NANO),
-    }[method]
-    if not price:
-        raise Refusal("method_not_allowed")
-    return price
+def with_items(orders: QuerySet[Order]) -> QuerySet[Order]:
+    return orders.prefetch_related(ORDER_ITEMS)
 
 
-@transaction.atomic
-def create_order(user_id: int, product: Product, method: str, delivery: str = "") -> Order:
-    price = price_of(product, method)
-    if product.kind == Product.Kind.PHYSICAL and not delivery.strip():
-        raise Refusal("delivery_required")
-
-    # Locks the buyer, so two taps cannot buy a one per person item twice.
-    CustomUser.objects.select_for_update().get(pk=user_id)
-    if product.once:
-        if owns(user_id, product):
-            raise Refusal("already_owned")
-        # Two open invoices for one item could both be paid.
-        if method == Order.Method.STARS and (order := find_open_invoice(user_id, product, price)):
-            return order
-
-    order = Order.objects.create(
-        user_id=user_id,
-        product=product,
-        method=method,
-        price=price,
-        coins=product.coins,
-        delivery=delivery.strip(),
+def owned_products(user_id: int) -> set[int]:
+    """The digital products that this person has paid for."""
+    paid = OrderItem.objects.filter(
+        order__user_id=user_id,
+        order__status=Order.Status.PAID,
+        product__kind=Product.Kind.DIGITAL,
     )
-    if method == Order.Method.COINS:
-        post_entry(user_id, -price, Entry.Kind.SPEND, f"order:{order.code}")
-        order = mark_paid(order.code, None)
-    return order
+    return set(paid.values_list("product_id", flat=True))
 
 
 def owns(user_id: int, product: Product) -> bool:
-    return Order.objects.filter(user_id=user_id, product=product, status=Order.Status.PAID).exists()
-
-
-def find_open_invoice(user_id: int, product: Product, price: int) -> Order | None:
-    return (
-        Order.objects.select_related("product")
-        .filter(
-            user_id=user_id,
-            product=product,
-            price=price,
-            method=Order.Method.STARS,
-            status=Order.Status.PENDING,
-        )
-        .first()
-    )
+    return product.pk in owned_products(user_id)
 
 
 @transaction.atomic
 def mark_paid(code: str, external_id: str | None) -> Order:
-    """Give the buyer what they paid for. Safe to call again."""
+    """Accept the order. Safe to call again."""
     order = Order.objects.select_for_update().get(code=code)
     if order.status != Order.Status.PENDING:
         return order
     order.status = Order.Status.PAID
     order.external_id = external_id
     order.paid_at = timezone.now()
-    order.save(update_fields=["status", "external_id", "paid_at"])
-    if order.coins:
-        post_entry(order.user_id, order.coins, Entry.Kind.PURCHASE, f"order:{order.code}")
+    if order.method != Order.Method.STARS:
+        order.step = Order.Step.MAKING
+    if order.method in (Order.Method.CARD, Order.Method.TON):
+        order.invite_bonus = bonuses.reward_inviter(order)
+    order.save(update_fields=["status", "external_id", "paid_at", "step", "invite_bonus"])
+    transaction.on_commit(partial(notifications.order_paid, order.pk), robust=True)
     return order
 
 
 @transaction.atomic
+def move_to_step(code: str, step: str) -> None:
+    order = Order.objects.select_for_update().get(code=code)
+    if order.step is None:
+        raise ValueError("Only paid goods can be made and delivered.")
+    if order.step == step:
+        return
+    order.step = step
+    order.save(update_fields=["step"])
+    transaction.on_commit(partial(notifications.step_changed, order), robust=True)
+
+
+@transaction.atomic
 def mark_refunded(code: str) -> Order:
-    """Take back the coins of a refunded order. Safe to call again."""
+    """Close a refunded order and correct the bonuses. Safe to call again."""
     order = Order.objects.select_for_update().get(code=code)
     if order.status not in (Order.Status.PAID, Order.Status.REFUNDING):
         return order
     order.status = Order.Status.REFUNDED
-    order.save(update_fields=["status"])
-
-    buyer = CustomUser.objects.select_for_update().get(pk=order.user_id)
-    # Coins already spent cannot be taken back, the balance stops at zero.
-    taken = min(order.coins, buyer.balance)
-    if taken:
-        post_entry(buyer.pk, -taken, Entry.Kind.REFUND, f"refund:{order.code}")
+    order.step = None
+    order.save(update_fields=["status", "step"])
+    if order.method == Order.Method.BONUSES:
+        bonuses.give_back(order)
+    if order.invite_bonus:
+        bonuses.take_back_invite_bonus(order)
     return order

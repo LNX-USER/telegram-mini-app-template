@@ -1,7 +1,9 @@
 from django.conf import settings
+from django.db.models import prefetch_related_objects
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
-from rest_framework.generics import get_object_or_404
+from rest_framework.exceptions import NotFound
+from rest_framework.generics import ListAPIView, get_object_or_404
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
@@ -10,7 +12,9 @@ from config.views import OpenView
 from telegram.bot_view import BotView
 
 from .models import Order, Product
+from .pagination import OrderPagination
 from .serializers import (
+    ChapterSerializer,
     CheckoutResultSerializer,
     CheckoutSerializer,
     ManifestSerializer,
@@ -20,8 +24,9 @@ from .serializers import (
     ProductSerializer,
     RefundSerializer,
 )
-from .services import stars, ton
-from .services.orders import create_order
+from .services import invoices, stars, ton
+from .services.checkout import create_order
+from .services.orders import ORDER_ITEMS, owned_products, owns, with_items
 
 
 def language_of(request) -> str:
@@ -32,39 +37,66 @@ class ProductListView(APIView):
     @extend_schema(responses=ProductSerializer(many=True))
     def get(self, request):
         products = Product.objects.filter(is_active=True)
-        if not (settings.TON_WALLET or settings.EMULATOR):
-            products = products.exclude(kind=Product.Kind.PHYSICAL)
-        paid = Order.objects.filter(user=request.user, status=Order.Status.PAID)
-        context = {
-            "language": language_of(request),
-            "paid": set(paid.values_list("product_id", flat=True)),
-        }
+        context = {"language": language_of(request), "owned": owned_products(request.user.pk)}
         return Response(ProductSerializer(products, many=True, context=context).data)
 
 
-class CheckoutView(APIView):
-    throttle_classes = [ScopedRateThrottle]
+class ChapterListView(APIView):
+    """What is inside a digital product. Before buying, only the titles."""
+
+    @extend_schema(responses=ChapterSerializer(many=True))
+    def get(self, request, slug):
+        product = get_object_or_404(Product, slug=slug)
+        owned = owns(request.user.pk, product)
+        if not (product.is_active or owned):
+            raise NotFound
+        context = {"language": language_of(request), "owned": owned}
+        return Response(ChapterSerializer(product.chapters, many=True, context=context).data)
+
+
+class OrderListView(ListAPIView):
+    """GET is the history of the buyer, POST is the checkout."""
+
+    serializer_class = OrderSerializer
+    pagination_class = OrderPagination
     throttle_scope = "checkout"
+    # The schema reads the model from here.
+    queryset = Order.objects.none()
+
+    def get_throttles(self):
+        return [ScopedRateThrottle()] if self.request.method == "POST" else []
+
+    def get_serializer_context(self):
+        return super().get_serializer_context() | {"language": language_of(self.request)}
+
+    def get_queryset(self):
+        paid = (Order.Status.PAID, Order.Status.REFUNDING, Order.Status.REFUNDED)
+        return with_items(Order.objects.filter(user=self.request.user, status__in=paid))
 
     @extend_schema(request=CheckoutSerializer, responses={201: CheckoutResultSerializer})
     def post(self, request):
         serializer = CheckoutSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        order = create_order(request.user.pk, **serializer.validated_data)
-
+        order = create_order(
+            request.user.pk, **serializer.validated_data, language=language_of(request)
+        )
+        # One query for the invoice and for the answer.
+        prefetch_related_objects([order], ORDER_ITEMS)
         result = {"order": order}
-        if order.method == Order.Method.STARS:
-            result["invoice_link"] = stars.invoice_link(order, language_of(request))
+        if order.method in invoices.KINDS:
+            result["invoice_link"] = invoices.invoice_link(order)
         elif order.method == Order.Method.TON:
             result["transfer"] = ton.transfer_for(order)
-        return Response(CheckoutResultSerializer(result).data, status=status.HTTP_201_CREATED)
+        answer = CheckoutResultSerializer(result, context=self.get_serializer_context())
+        return Response(answer.data, status=status.HTTP_201_CREATED)
 
 
 class OrderView(APIView):
     @extend_schema(responses=OrderSerializer)
     def get(self, request, code):
-        order = get_object_or_404(Order, code=code, user=request.user)
-        return Response(OrderSerializer(ton.refresh(order)).data)
+        order = get_object_or_404(with_items(Order.objects.filter(user=request.user)), code=code)
+        context = {"language": language_of(request)}
+        return Response(OrderSerializer(ton.refresh(order), context=context).data)
 
 
 class TonConnectManifestView(OpenView):
@@ -82,15 +114,15 @@ class PreCheckoutView(BotView):
     serializer_class = PreCheckoutSerializer
 
     def post(self, request):
-        return Response({"error": stars.pre_checkout_error(**self.validated(request))})
+        return Response({"error": invoices.pre_checkout_error(**self.validated(request))})
 
 
 class PaymentView(BotView):
     serializer_class = PaymentSerializer
 
     def post(self, request):
-        order = stars.apply_payment(**self.validated(request))
-        return Response({"status": order.status, "coins": order.coins})
+        order = invoices.apply_payment(**self.validated(request))
+        return Response({"status": order.status})
 
 
 class RefundView(BotView):
