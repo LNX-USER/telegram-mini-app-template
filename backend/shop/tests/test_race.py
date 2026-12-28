@@ -1,3 +1,4 @@
+import uuid
 from functools import partial
 
 from django.test import override_settings
@@ -6,7 +7,7 @@ from config.errors import Refusal
 from config.tests.race import RaceTestCase
 from ledger.models import Entry
 from shop.models import Order
-from shop.services.checkout import create_order
+from shop.services import checkout
 from shop.services.invoices import apply_payment
 from shop.services.orders import mark_refunded
 from users.models import CustomUser
@@ -15,6 +16,13 @@ from .base import add_products
 
 LATTE = [{"slug": "latte", "quantity": 1}]
 GUIDE = [{"slug": "guide", "quantity": 1}]
+
+
+def create_order(*order, key=None):
+    user_id, items, method, *address = order
+    return checkout.create_order(
+        user_id, key or uuid.uuid4(), items=items, method=method, address="".join(address)
+    )
 
 
 @override_settings(INVITE_BONUS=500)
@@ -34,6 +42,13 @@ class ShopRaceTest(RaceTestCase):
         results = self.run_together(*[partial(create_order, 1, LATTE, "bonuses", "Home")] * 8)
         self.assertEqual(self.refusals(results), ["not_enough_bonuses"] * 6)
         self.assertEqual((Order.objects.count(), self.balance()), (2, 100))
+
+    def test_the_same_checkout_sent_many_times_at_once_is_one_order(self):
+        for number, method in enumerate(("bonuses", "card"), 1):
+            job = partial(create_order, 1, LATTE, method, "Home", key=uuid.uuid4())
+            results = self.run_together(*[job] * 8)
+            self.assertEqual(len({order.code for order in results}), 1)
+            self.assertEqual((Order.objects.count(), self.balance()), (number, 550))
 
     def test_quick_taps_open_one_invoice_for_a_guide(self):
         results = self.run_together(*[partial(create_order, 1, GUIDE, "stars")] * 8)

@@ -1,3 +1,4 @@
+import uuid
 from contextlib import contextmanager
 from unittest import mock
 
@@ -60,6 +61,7 @@ class ShopTestCase(TestCase):
 
     def buy(self, cart, method, language="en", **extra):
         order = {
+            "key": str(uuid.uuid4()),
             "items": [{"slug": slug, "quantity": quantity} for slug, quantity in cart.items()],
             "method": method,
             "address": "12 Green Street",
@@ -86,8 +88,8 @@ class ShopTestCase(TestCase):
         sent = []
         with (
             mock.patch(
-                "shop.services.notifications.send_message",
-                side_effect=lambda chat_id, text: sent.append((chat_id, text)),
+                "shop.services.notifications.send_messages",
+                side_effect=sent.extend,
             ),
             self.captureOnCommitCallbacks(execute=True),
         ):

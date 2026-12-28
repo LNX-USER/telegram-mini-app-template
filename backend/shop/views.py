@@ -1,5 +1,6 @@
 from django.conf import settings
-from django.db.models import prefetch_related_objects
+from django.db.models import Q, prefetch_related_objects
+from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.exceptions import NotFound
@@ -33,11 +34,23 @@ def language_of(request) -> str:
     return "ru" if request.headers.get("Accept-Language", "").startswith("ru") else "en"
 
 
+def way_to_pay(order: Order) -> dict:
+    """What the app needs to take the money. Empty when there is nothing to pay any more."""
+    if order.status == Order.Status.PENDING:
+        if order.method in invoices.KINDS:
+            return {"invoice_link": invoices.invoice_link(order)}
+        if order.method == Order.Method.TON and ton.price_holds(order):
+            return {"transfer": ton.transfer_for(order)}
+    return {}
+
+
 class ProductListView(APIView):
     @extend_schema(responses=ProductSerializer(many=True))
     def get(self, request):
-        products = Product.objects.filter(is_active=True)
-        context = {"language": language_of(request), "owned": owned_products(request.user.pk)}
+        owned = owned_products(request.user.pk)
+        # What is bought stays with the buyer, also when it is off sale.
+        products = Product.objects.filter(Q(is_active=True) | Q(pk__in=owned))
+        context = {"language": language_of(request), "owned": owned}
         return Response(ProductSerializer(products, many=True, context=context).data)
 
 
@@ -70,8 +83,14 @@ class OrderListView(ListAPIView):
         return super().get_serializer_context() | {"language": language_of(self.request)}
 
     def get_queryset(self):
-        paid = (Order.Status.PAID, Order.Status.REFUNDING, Order.Status.REFUNDED)
-        return with_items(Order.objects.filter(user=self.request.user, status__in=paid))
+        paid = Q(status__in=(Order.Status.PAID, Order.Status.REFUNDING, Order.Status.REFUNDED))
+        # The transfer may be on its way, the buyer has to find such an order again.
+        waiting = Q(
+            method=Order.Method.TON,
+            status=Order.Status.PENDING,
+            created_at__gt=timezone.now() - ton.PRICE_HOLDS,
+        )
+        return with_items(Order.objects.filter(paid | waiting, user=self.request.user))
 
     @extend_schema(request=CheckoutSerializer, responses={201: CheckoutResultSerializer})
     def post(self, request):
@@ -82,11 +101,7 @@ class OrderListView(ListAPIView):
         )
         # One query for the invoice and for the answer.
         prefetch_related_objects([order], ORDER_ITEMS)
-        result = {"order": order}
-        if order.method in invoices.KINDS:
-            result["invoice_link"] = invoices.invoice_link(order)
-        elif order.method == Order.Method.TON:
-            result["transfer"] = ton.transfer_for(order)
+        result = {"order": order} | way_to_pay(order)
         answer = CheckoutResultSerializer(result, context=self.get_serializer_context())
         return Response(answer.data, status=status.HTTP_201_CREATED)
 

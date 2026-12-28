@@ -47,7 +47,8 @@ class LineSerializer(serializers.Serializer):
 
 
 class CheckoutSerializer(serializers.Serializer):
-    items = LineSerializer(many=True, allow_empty=False, max_length=20)
+    key = serializers.UUIDField(help_text="New for every attempt to buy, the same in a retry.")
+    items = LineSerializer(many=True, allow_empty=False, max_length=50)
     method = serializers.ChoiceField(choices=Order.Method.choices)
     address = serializers.CharField(max_length=500, allow_blank=True, default="")
     comment = serializers.CharField(max_length=500, allow_blank=True, default="")

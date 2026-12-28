@@ -1,4 +1,5 @@
 import secrets
+import uuid
 
 from django.conf import settings
 from django.db import models
@@ -110,6 +111,8 @@ class Order(models.Model):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="orders"
     )
+    # The app makes it for one attempt to buy, so a repeated request finds this order.
+    key = models.UUIDField(default=uuid.uuid4, editable=False)
     method = models.CharField(max_length=8, choices=Method)
     status = models.CharField(max_length=16, choices=Status, default=Status.PENDING)
     step = models.CharField(max_length=16, choices=Step, null=True, blank=True)
@@ -124,6 +127,9 @@ class Order(models.Model):
     )
     # Telegram charge id or TON transaction hash.
     external_id = models.CharField(max_length=255, unique=True, null=True, blank=True)
+    wrong_transfers = models.TextField(
+        blank=True, help_text="TON that came late or was too little. It did not pay the order."
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     paid_at = models.DateTimeField(null=True, blank=True)
 
@@ -134,10 +140,11 @@ class Order(models.Model):
             models.Index(fields=["user", "-id"]),
         ]
         constraints = [
+            models.UniqueConstraint(fields=["user", "key"], name="one_order_per_attempt"),
             models.CheckConstraint(
                 name="only_paid_goods_have_a_step",
                 condition=Q(step=None) | (Q(status="paid") & ~Q(method="stars")),
-            )
+            ),
         ]
 
     def __str__(self):

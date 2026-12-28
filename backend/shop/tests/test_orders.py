@@ -1,3 +1,8 @@
+import uuid
+from datetime import timedelta
+
+from django.utils import timezone
+
 from ledger.models import Entry
 from ledger.services import post_entry
 from shop.models import Order, Product
@@ -30,7 +35,7 @@ class CheckoutTest(ShopTestCase):
             [{"slug": "latte", "quantity": 21}],
             [{"slug": "latte", "quantity": 1.5}],
             [{"slug": "latte", "quantity": 1}] * 2,
-            [{"slug": f"item-{number}", "quantity": 1} for number in range(21)],
+            [{"slug": f"item-{number}", "quantity": 1} for number in range(51)],
         ):
             with self.subTest(items[:2]):
                 response = self.buy({}, "card", items=items)
@@ -70,12 +75,49 @@ class CheckoutTest(ShopTestCase):
         self.assertEqual(self.api.get("/api/orders/").status_code, 200)
 
     def test_a_bigger_cart_costs_the_same_queries(self):
-        for number in range(18):
+        for number in range(48):
             Product.objects.create(slug=f"item-{number}", kind="goods", price=1)
-        cart = CART | {f"item-{number}": 1 for number in range(18)}
-        # Products, the order and its lines in a savepoint, the lines for the answer.
-        with self.assertNumQueries(6):
+        cart = CART | {f"item-{number}": 1 for number in range(48)}
+        # The key, products, the order and its lines in a savepoint, the lines for the answer.
+        with self.assertNumQueries(7):
             self.assertEqual(self.buy(cart, "card").status_code, 201)
+
+
+class RepeatedCheckoutTest(ShopTestCase):
+    key = "7f3b2f1e-6a0c-4b6e-9d53-0c7e3f7f9d11"
+
+    def test_a_retry_gets_the_same_order_and_a_way_to_pay_it(self):
+        for cart, method, way in (
+            (CART, "card", "invoice_link"),
+            (CART, "ton", "transfer"),
+            ({"guide": 1}, "stars", "invoice_link"),
+        ):
+            with self.subTest(method):
+                key = str(uuid.uuid4())
+                first, again = (self.buy(cart, method, key=key).json() for _ in range(2))
+                self.assertEqual(first, again)
+                self.assertIn(way, again)
+        self.assertEqual(Order.objects.count(), 3)
+
+    def test_a_retry_does_not_charge_bonuses_again(self):
+        post_entry(1, CART_TOTAL, Entry.Kind.ADJUSTMENT, "test")
+        first, again = (self.buy(CART, "bonuses", key=self.key).json() for _ in range(2))
+        self.assertEqual(first, again)
+        self.assertEqual((again["order"]["status"], self.balance()), ("paid", 0))
+
+    def test_a_retry_after_the_payment_does_not_ask_for_money(self):
+        mark_paid(self.code(CART, "card", key=self.key), "charge")
+        Product.objects.update(is_active=False)
+        answer = self.buy(CART, "card", key=self.key).json()
+        self.assertEqual((answer.keys(), answer["order"]["status"]), ({"order"}, "paid"))
+
+    def test_the_key_of_another_person_opens_nothing(self):
+        code = self.code(CART, "card", key=self.key)
+        self.api.force_authenticate(CustomUser.objects.create_user(2))
+        self.assertNotEqual(self.code(CART, "card", key=self.key), code)
+
+    def test_a_checkout_needs_a_key(self):
+        self.assertEqual(self.buy(CART, "card", key="1").status_code, 400)
 
 
 class BonusesTest(ShopTestCase):
@@ -122,6 +164,14 @@ class OrderListTest(ShopTestCase):
         page = self.api.get("/api/orders/").json()
         self.assertEqual([row["status"] for row in page["results"]], ["refunded", "paid"])
         self.assertEqual(self.api.get(f"/api/orders/{order.code}/").status_code, 404)
+
+    def test_a_ton_order_is_shown_while_its_price_holds(self):
+        code = self.code(CART, "ton")
+        for minutes, codes in ((59, [code]), (61, [])):
+            Order.objects.update(created_at=timezone.now() - timedelta(minutes=minutes))
+            with self.subTest(minutes=minutes):
+                page = self.api.get("/api/orders/").json()
+                self.assertEqual([row["code"] for row in page["results"]], codes)
 
     def test_next_leads_through_all_orders(self):
         orders = [

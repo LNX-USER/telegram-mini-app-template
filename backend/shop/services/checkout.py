@@ -1,7 +1,9 @@
 """From a cart to an order."""
 
+from uuid import UUID
+
 from django.conf import settings
-from django.db import transaction
+from django.db import IntegrityError, transaction
 
 from config.errors import Refusal
 from shop.models import Order, OrderItem, Product
@@ -26,8 +28,21 @@ def goods_methods() -> list[str]:
     return [method.value for method in GOODS_METHODS if is_offered(method)]
 
 
-def create_order(
+def create_order(user_id: int, key: UUID, **cart) -> Order:
+    """The order of this attempt to buy. The same key gives the same order, charged once."""
+    same = Order.objects.filter(user_id=user_id, key=key)
+    if order := same.first():
+        return order
+    try:
+        return place_order(user_id, key, **cart)
+    except IntegrityError:
+        # The same request, sent at the same moment, was faster.
+        return same.get()
+
+
+def place_order(
     user_id: int,
+    key: UUID,
     items: list[dict],
     method: str,
     address: str = "",
@@ -38,13 +53,14 @@ def create_order(
     lines = find_lines(items)
     check_method(lines, method)
     if method == Order.Method.STARS:
-        return create_digital_order(user_id, lines[0], language)
+        return create_digital_order(user_id, key, lines[0], language)
 
     if not address.strip():
         raise Refusal("address_required")
     total = sum(line.total for line in lines)
     order = Order(
         user_id=user_id,
+        key=key,
         method=method,
         total=total,
         # May ask the network for the rate, so it happens before the transaction.
@@ -91,7 +107,7 @@ def create_goods_order(order: Order, lines: list[OrderItem]) -> Order:
 
 
 @transaction.atomic
-def create_digital_order(user_id: int, line: OrderItem, language: str) -> Order:
+def create_digital_order(user_id: int, key: UUID, line: OrderItem, language: str) -> Order:
     # Locks the buyer, so two taps cannot make two orders.
     CustomUser.objects.select_for_update().get(pk=user_id)
     if owns(user_id, line.product):
@@ -106,7 +122,11 @@ def create_digital_order(user_id: int, line: OrderItem, language: str) -> Order:
     ).first()
     if order is None:
         order = Order(
-            user_id=user_id, method=Order.Method.STARS, total=line.price, language=language
+            user_id=user_id,
+            key=key,
+            method=Order.Method.STARS,
+            total=line.price,
+            language=language,
         )
         save_with_lines(order, [line])
     elif order.language != language:

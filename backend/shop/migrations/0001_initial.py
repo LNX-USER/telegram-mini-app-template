@@ -2,6 +2,7 @@
 
 import django.db.models.deletion
 import shop.models
+import uuid
 from django.conf import settings
 from django.db import migrations, models
 
@@ -36,6 +37,7 @@ class Migration(migrations.Migration):
                         unique=True,
                     ),
                 ),
+                ("key", models.UUIDField(default=uuid.uuid4, editable=False)),
                 (
                     "method",
                     models.CharField(
@@ -104,6 +106,13 @@ class Migration(migrations.Migration):
                     "external_id",
                     models.CharField(
                         blank=True, max_length=255, null=True, unique=True
+                    ),
+                ),
+                (
+                    "wrong_transfers",
+                    models.TextField(
+                        blank=True,
+                        help_text="TON that came late or was too little. It did not pay the order.",
                     ),
                 ),
                 ("created_at", models.DateTimeField(auto_now_add=True)),
@@ -301,6 +310,12 @@ class Migration(migrations.Migration):
             model_name="order",
             index=models.Index(
                 fields=["user", "-id"], name="shop_order_user_id_49cd5c_idx"
+            ),
+        ),
+        migrations.AddConstraint(
+            model_name="order",
+            constraint=models.UniqueConstraint(
+                fields=("user", "key"), name="one_order_per_attempt"
             ),
         ),
         migrations.AddConstraint(
