@@ -4,7 +4,7 @@
  */
 export interface WebApp {
   initData: string;
-  initDataUnsafe: { user?: { language_code?: string } };
+  initDataUnsafe: { user?: { id: number; language_code?: string } };
   colorScheme: 'light' | 'dark';
   isVersionAtLeast(version: string): boolean;
   ready(): void;
@@ -23,11 +23,26 @@ export interface WebApp {
     onClick(handler: () => void): void;
     offClick(handler: () => void): void;
   };
+  MainButton: {
+    setParams(params: MainButtonParams): void;
+    showProgress(leaveActive?: boolean): void;
+    hideProgress(): void;
+    onClick(handler: () => void): void;
+    offClick(handler: () => void): void;
+  };
   HapticFeedback: {
     impactOccurred(style: 'light' | 'medium' | 'heavy' | 'rigid' | 'soft'): void;
     notificationOccurred(type: 'error' | 'success' | 'warning'): void;
     selectionChanged(): void;
   };
+}
+
+export interface MainButtonParams {
+  text?: string;
+  color?: string;
+  text_color?: string;
+  is_visible?: boolean;
+  is_active?: boolean;
 }
 
 export type InvoiceStatus = 'paid' | 'cancelled' | 'failed' | 'pending';
@@ -54,7 +69,6 @@ function supports(version: string) {
 
 export const haptic = {
   tap: () => supports('6.1') && webApp.HapticFeedback.impactOccurred('light'),
-  knock: () => supports('6.1') && webApp.HapticFeedback.impactOccurred('heavy'),
   select: () => supports('6.1') && webApp.HapticFeedback.selectionChanged(),
   success: () => supports('6.1') && webApp.HapticFeedback.notificationOccurred('success'),
   error: () => supports('6.1') && webApp.HapticFeedback.notificationOccurred('error'),
@@ -77,10 +91,11 @@ export function start() {
   if (supports('7.7')) webApp.disableVerticalSwipes();
 }
 
-export function paintFrame(color: string) {
+/** The parts of Telegram around the app: the header, what shows behind it, the bottom bar. */
+export function paintFrame(header: string, page: string) {
   if (supports('6.1')) {
-    webApp.setHeaderColor(color);
-    webApp.setBackgroundColor(color);
+    webApp.setHeaderColor(header);
+    webApp.setBackgroundColor(page);
   }
-  if (supports('7.10')) webApp.setBottomBarColor(color);
+  if (supports('7.10')) webApp.setBottomBarColor(page);
 }
