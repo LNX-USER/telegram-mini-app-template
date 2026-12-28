@@ -50,6 +50,9 @@ class SettingsTest(SimpleTestCase):
         self.assertIn("TON_NETWORK", self.manage("check", **READY, TON_NETWORK="main").stderr)
         self.assertEqual(self.manage("check", **READY, TON_NETWORK="testnet").returncode, 0)
 
+    def test_goods_cannot_be_priced_in_stars(self):
+        self.assertIn("CURRENCY", self.manage("check", **READY, CURRENCY="xtr").stderr)
+
     def test_production_passes_the_check_of_django(self):
         result = self.manage("check", "--deploy", "--fail-level", "WARNING", **READY)
         self.assertEqual(result.returncode, 0, result.stderr)

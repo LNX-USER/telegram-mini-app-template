@@ -67,10 +67,10 @@ class ErrorsTest(TestCase):
     def test_a_form_error_names_the_fields(self):
         response = self.api.post("/api/orders/", {"method": "cash"}, format="json")
         self.assertEqual(self.error(response), (400, "invalid"))
-        self.assertEqual(set(response.json()["fields"]), {"product", "method"})
+        self.assertEqual(set(response.json()["fields"]), {"items", "method"})
 
     def test_a_zero_byte_is_a_form_error(self):
-        order = {"product": "a\0", "method": "stars"}
+        order = {"items": [{"slug": "a\0", "quantity": 1}], "method": "stars"}
         response = self.api.post("/api/orders/", order, format="json")
         self.assertEqual(self.error(response), (400, "invalid"))
 
@@ -83,13 +83,38 @@ class ErrorsTest(TestCase):
 
 
 class ConfigTest(TestCase):
-    def test_tells_the_app_where_it_runs(self):
+    def setUp(self):
+        cache.clear()
+
+    def config(self):
+        return self.client.get("/api/config/").json()
+
+    @override_settings(CURRENCY="USD", INVITE_BONUS=500)
+    def test_the_emulator_has_every_method(self):
         self.assertEqual(
-            self.client.get("/api/config/").json(), {"emulator": True, "bot_username": "your_bot"}
+            self.config(),
+            {
+                "emulator": True,
+                "bot_username": "your_bot",
+                "currency": "USD",
+                "methods": ["card", "ton", "bonuses"],
+                "ton_rate": "3.18",
+                "invite_bonus": 500,
+            },
         )
 
-    @override_settings(EMULATOR=False)
-    def test_hides_the_emulator_and_names_the_bot(self):
-        with mock.patch("config.views.bot_username", return_value="shop_bot"):
-            config = self.client.get("/api/config/").json()
-        self.assertEqual(config, {"emulator": False, "bot_username": "shop_bot"})
+    def test_a_server_offers_only_what_is_set_up(self):
+        for settings, methods in (
+            ({"PROVIDER_TOKEN": "", "TON_WALLET": ""}, ["bonuses"]),
+            ({"PROVIDER_TOKEN": "1:x", "TON_WALLET": ""}, ["card", "bonuses"]),
+            ({"PROVIDER_TOKEN": "", "TON_WALLET": "UQ"}, ["bonuses"]),
+        ):
+            with (
+                self.subTest(settings),
+                self.settings(EMULATOR=False, **settings),
+                mock.patch("config.views.bot_username", return_value="shop_bot"),
+                mock.patch("shop.services.ton_rate.fetch_rate", return_value=None),
+            ):
+                config = self.config()
+                self.assertEqual((config["emulator"], config["ton_rate"]), (False, None))
+                self.assertEqual((config["bot_username"], config["methods"]), ("shop_bot", methods))

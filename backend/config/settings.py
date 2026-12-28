@@ -12,7 +12,7 @@ DEBUG = env_bool("DJANGO_DEBUG")
 SECRET_KEY = env("SECRET_KEY", "local-development-key-do-not-use-online" if DEBUG else "")
 TELEGRAM_BOT_TOKEN = env("TELEGRAM_BOT_TOKEN")
 BOT_SECRET = env("BOT_SECRET")
-APP_NAME = env("APP_NAME", "Mini App")
+APP_NAME = env("APP_NAME", "Corner Coffee")
 
 # The emulator signs users in without Telegram, so it exists only on a
 # developer machine: debug is on and there is no real bot to protect.
@@ -54,7 +54,6 @@ INSTALLED_APPS = [
     "users",
     "ledger",
     "shop",
-    "rewards",
 ]
 
 MIDDLEWARE = [
@@ -142,10 +141,21 @@ SPECTACULAR_SETTINGS = {
 # one visit can last.
 TELEGRAM_AUTH_MAX_AGE_SECONDS = 86_400
 
-# Coins for inviting a friend. 0 turns the bonus off.
-REFERRAL_BONUS = env_int("REFERRAL_BONUS", 50)
+# They get a message about every paid order.
+ADMIN_IDS = [int(value) for value in env_list("ADMIN_IDS")]
 
-# Physical goods can be paid in TON. An empty wallet turns this off.
+# For the inviter, when the friend pays for the first order. One bonus is one
+# cent, 0 turns the gift off.
+INVITE_BONUS = env_int("INVITE_BONUS", 200)
+
+CURRENCY = env("CURRENCY", "USD").upper()
+if CURRENCY == "XTR":
+    raise ImproperlyConfigured("CURRENCY is for goods, Telegram does not sell them for Stars.")
+
+# Card payments, from @BotFather. An empty token turns them off.
+PROVIDER_TOKEN = env("PROVIDER_TOKEN")
+
+# TON payments. An empty wallet turns them off.
 TON_WALLET = env("TON_WALLET")
 TON_NETWORK = env("TON_NETWORK", "mainnet")
 if TON_NETWORK not in ("mainnet", "testnet"):
@@ -181,17 +191,17 @@ UNFOLD = {
     "LOGIN": {"form": "users.forms.AdminLoginForm"},
     "COLORS": {
         "primary": {
-            "50": "#eef3ff",
-            "100": "#dde7ff",
-            "200": "#bfd0ff",
-            "300": "#94b0ff",
-            "400": "#6288ff",
-            "500": "#2b5bff",
-            "600": "#2049e0",
-            "700": "#1b3cb8",
-            "800": "#1a3492",
-            "900": "#1a2f74",
-            "950": "#111d47",
+            "50": "#f5f3ff",
+            "100": "#ede9fe",
+            "200": "#ddd6fe",
+            "300": "#c4b5fd",
+            "400": "#a78bfa",
+            "500": "#8b5cf6",
+            "600": "#7c3aed",
+            "700": "#6d28d9",
+            "800": "#5b21b6",
+            "900": "#4c1d95",
+            "950": "#2e1065",
         }
     },
 }

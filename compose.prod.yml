@@ -11,9 +11,12 @@ x-server: &server
     POSTGRES_HOST: db
     POSTGRES_DB: app
     POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
-    APP_NAME: ${APP_NAME:-Mini App}
+    APP_NAME: ${APP_NAME:-Corner Coffee}
     TIME_ZONE: ${TIME_ZONE:-UTC}
-    REFERRAL_BONUS: ${REFERRAL_BONUS:-50}
+    ADMIN_IDS: ${ADMIN_IDS:-}
+    INVITE_BONUS: ${INVITE_BONUS:-200}
+    CURRENCY: ${CURRENCY:-USD}
+    PROVIDER_TOKEN: ${PROVIDER_TOKEN:-}
     LOG_LEVEL: ${LOG_LEVEL:-INFO}
     TON_WALLET: ${TON_WALLET:-}
     TON_NETWORK: ${TON_NETWORK:-mainnet}
@@ -61,7 +64,7 @@ services:
       BACKEND_URL: http://api:8000
       WEB_APP_URL: https://${DOMAIN}
       OUTBOX_PATH: /data/outbox.sqlite3
-      APP_NAME: ${APP_NAME:-Mini App}
+      APP_NAME: ${APP_NAME:-Corner Coffee}
       ADMIN_IDS: ${ADMIN_IDS:-}
       COMMUNITY_URL: ${COMMUNITY_URL:-}
       SUPPORT_CONTACT: ${SUPPORT_CONTACT:-}
