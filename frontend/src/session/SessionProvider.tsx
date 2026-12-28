@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo } from 'react';
 
 import type { AppConfig, User } from '@api/types';
 import { useResource } from '@api/useResource';
@@ -11,13 +11,12 @@ import { SessionContext } from './context';
 export function SessionProvider({ children }: { children: ReactNode }) {
   const config = useResource<AppConfig>('config/');
   const me = useResource<User>('me/');
-  const [balance, setBalance] = useState<number | null>(null);
+  const { reload: refreshUser, change: changeUser } = me;
 
-  const reloadMe = me.reload;
-  const refreshUser = useCallback(async () => {
-    await reloadMe();
-    setBalance(null);
-  }, [reloadMe]);
+  const setBalance = useCallback(
+    (balance: number) => changeUser((user) => ({ ...user, balance })),
+    [changeUser],
+  );
 
   // Coins may change while the app is hidden: a refund, a friend, a bonus.
   useEffect(() => {
@@ -30,12 +29,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     () =>
       me.data &&
       config.data && {
-        user: { ...me.data, balance: balance ?? me.data.balance },
+        user: me.data,
         config: config.data,
         setBalance,
         refreshUser,
       },
-    [me.data, config.data, balance, refreshUser],
+    [me.data, config.data, setBalance, refreshUser],
   );
 
   if (session) return <SessionContext value={session}>{children}</SessionContext>;

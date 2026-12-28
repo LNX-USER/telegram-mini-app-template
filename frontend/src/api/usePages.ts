@@ -5,24 +5,24 @@ import type { Page } from './types';
 
 interface State<T> {
   items: T[] | null;
-  /** The query of the page after the last one, null at the end of the list. */
+  /** The address of the page after the last one, null at the end of the list. */
   next: string | null;
   error: ApiError | null;
 }
 
 /** A list with a "show more" button. `more` also tries again after an error. */
-export function usePages<T>(path: string) {
-  const [state, setState] = useState<State<T>>({ items: null, next: '', error: null });
+export function usePages<T>(first: string) {
+  const [state, setState] = useState<State<T>>({ items: null, next: null, error: null });
   const [loading, setLoading] = useState(false);
 
   const load = useCallback(
-    async (query: string) => {
+    async (page: string) => {
       setLoading(true);
       try {
-        const { next, results } = await api.get<Page<T>>(path + query);
+        const { next, results } = await api.get<Page<T>>(page);
         setState((old) => ({
-          items: query ? [...(old.items ?? []), ...results] : results,
-          next: next && new URL(next, location.origin).search,
+          items: page === first ? results : [...(old.items ?? []), ...results],
+          next,
           error: null,
         }));
       } catch (error) {
@@ -31,13 +31,13 @@ export function usePages<T>(path: string) {
       }
       setLoading(false);
     },
-    [path],
+    [first],
   );
 
   useEffect(() => {
-    void load('');
-  }, [load]);
+    void load(first);
+  }, [load, first]);
 
-  const more = () => load(state.next ?? '');
+  const more = () => load(state.next ?? first);
   return { ...state, loading, more };
 }

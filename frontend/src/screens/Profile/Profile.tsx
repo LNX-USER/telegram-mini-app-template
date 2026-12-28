@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+
 import type { Product } from '@api/types';
 import { useResource } from '@api/useResource';
 import { Coin } from '@components/Coin/Coin';
@@ -14,9 +16,12 @@ import styles from './Profile.module.css';
 const CROWN = 'crown';
 
 export function Profile() {
-  const { user } = useSession();
+  const { user, refreshUser } = useSession();
   const { data: products } = useResource<Product[]>('products/');
   const crowned = products?.some(({ slug, owned }) => slug === CROWN && owned) ?? false;
+
+  // A refund or a friend may have changed the balance since the last answer.
+  useEffect(() => void refreshUser(), [refreshUser]);
 
   return (
     <div className={styles.profile}>
