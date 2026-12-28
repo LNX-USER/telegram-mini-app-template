@@ -3,6 +3,7 @@ from django.db import IntegrityError, transaction
 
 from shop.models import Chapter, Product
 from shop.services.orders import mark_paid
+from users.models import CustomUser
 
 from .base import ShopTestCase
 
@@ -27,6 +28,13 @@ class ProductListTest(ShopTestCase):
             self.assertFalse(any(product["owned"] for product in self.products()))
             mark_paid(code, code)
         self.assertEqual([p["slug"] for p in self.products() if p["owned"]], ["guide"])
+
+    def test_a_guide_off_sale_is_listed_only_for_those_who_bought_it(self):
+        mark_paid(self.code({"guide": 1}, "stars"), "charge")
+        Product.objects.update(is_active=False)
+        self.assertEqual([p["slug"] for p in self.products()], ["guide"])
+        self.api.force_authenticate(CustomUser.objects.create_user(2))
+        self.assertEqual(self.products(), [])
 
     def test_the_number_of_queries_does_not_grow(self):
         for number in range(20):

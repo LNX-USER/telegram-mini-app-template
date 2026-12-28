@@ -1,7 +1,12 @@
+from datetime import timedelta
+from unittest import mock
+
 from django.contrib.auth.models import Permission
 from django.core.cache import cache
-from django.test import TestCase
+from django.core.management import call_command
+from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from users.models import CustomUser
 
@@ -59,6 +64,26 @@ class LoginTest(TestCase):
             self.sign_in(1, "guess")
         self.assertContains(self.sign_in(1, "correct horse"), "Too many tries")
         self.assertEqual(self.sign_in(2, "another horse").status_code, 302)
+
+    @override_settings(
+        CACHES={
+            "default": {
+                "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+                "LOCATION": "cache",
+            }
+        }
+    )
+    def test_the_login_stays_closed_for_fifteen_minutes_on_a_server(self):
+        call_command("createcachetable")
+        for _ in range(5):
+            self.sign_in(1, "guess")
+        for minutes, status in ((14, 200), (16, 302)):
+            later = timezone.now() + timedelta(minutes=minutes)
+            with (
+                self.subTest(minutes=minutes),
+                mock.patch("django.core.cache.backends.db.tz_now", return_value=later),
+            ):
+                self.assertEqual(self.sign_in(1, "correct horse").status_code, status)
 
     def test_a_stranger_cannot_lock_the_administrator_out(self):
         for _ in range(5):

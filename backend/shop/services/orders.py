@@ -1,5 +1,6 @@
 """What happens to an order after checkout."""
 
+import logging
 from functools import partial
 
 from django.db import transaction
@@ -9,6 +10,8 @@ from django.utils import timezone
 from shop.models import Order, OrderItem, Product
 
 from . import bonuses, notifications
+
+logger = logging.getLogger(__name__)
 
 ORDER_ITEMS = Prefetch("items", OrderItem.objects.select_related("product"))
 
@@ -47,6 +50,18 @@ def mark_paid(code: str, external_id: str | None) -> Order:
     order.save(update_fields=["status", "external_id", "paid_at", "step", "invite_bonus"])
     transaction.on_commit(partial(notifications.order_paid, order.pk), robust=True)
     return order
+
+
+@transaction.atomic
+def report_wrong_transfer(code: str, transfer: str, problem: str) -> None:
+    """Money came that does not pay the order. Tells the admins once about every transfer."""
+    order = Order.objects.select_for_update().get(code=code)
+    if transfer in order.wrong_transfers:
+        return
+    order.wrong_transfers += f"{transfer}: {problem}\n"
+    order.save(update_fields=["wrong_transfers"])
+    logger.warning("Order %s, transfer %s: %s", code, transfer, problem)
+    transaction.on_commit(partial(notifications.wrong_transfer, order, problem), robust=True)
 
 
 @transaction.atomic

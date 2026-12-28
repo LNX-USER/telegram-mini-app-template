@@ -1,5 +1,6 @@
 import io
 import logging
+import threading
 from unittest import mock
 
 import httpx
@@ -31,6 +32,44 @@ class BotApiTest(SimpleTestCase):
             self.assertRaisesMessage(bot_api.TelegramError, "BOT_BLOCKED"),
         ):
             bot_api.call("sendMessage")
+
+    def send(self):
+        bot_api.send_messages([(chat_id, "Hello") for chat_id in range(5)])
+
+    def test_messages_do_not_hold_the_request(self):
+        telegram_answers = threading.Event()
+
+        def slow(request):
+            telegram_answers.wait(5)
+            return httpx.Response(200, json={"ok": True, "result": {}})
+
+        with self.answer(side_effect=slow) as network:
+            self.send()
+            waited_for_nobody = not telegram_answers.is_set() and network.call_count <= 1
+            telegram_answers.set()
+            bot_api.background.submit(int).result()
+        self.assertTrue(waited_for_nobody)
+        self.assertEqual(network.call_count, 5)
+
+    def test_a_dead_telegram_is_asked_once_for_all_messages(self):
+        with (
+            self.answer(side_effect=httpx.ConnectTimeout("slow")) as network,
+            self.assertLogs("telegram.bot_api", "WARNING") as logs,
+        ):
+            self.send()
+            bot_api.background.submit(int).result()
+        self.assertEqual((network.call_count, len(logs.output)), (1, 1))
+        self.assertIn("5 messages not sent", logs.output[0])
+
+    def test_a_person_who_blocked_the_bot_does_not_stop_the_others(self):
+        blocked = httpx.Response(403, json={"ok": False, "description": "blocked"})
+        with (
+            self.answer(return_value=blocked) as network,
+            self.assertLogs("telegram.bot_api", "WARNING"),
+        ):
+            self.send()
+            bot_api.background.submit(int).result()
+        self.assertEqual(network.call_count, 5)
 
     def test_the_token_is_never_logged(self):
         log = io.StringIO()

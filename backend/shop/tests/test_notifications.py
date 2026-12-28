@@ -5,7 +5,7 @@ from django.test import override_settings
 from shop.models import Order
 from shop.services.orders import mark_paid, move_to_step
 from shop.texts import EN, RU
-from telegram.bot_api import TelegramError
+from telegram.bot_api import TelegramError, background
 
 from .base import CART, ShopTestCase
 
@@ -56,10 +56,11 @@ class NotificationsTest(ShopTestCase):
         with (
             mock.patch("telegram.bot_api.call", side_effect=TelegramError("blocked")) as call,
             self.assertLogs("telegram.bot_api", "WARNING"),
-            self.captureOnCommitCallbacks(execute=True),
         ):
-            mark_paid(code, "charge")
-            move_to_step(code, "on_the_way")
+            with self.captureOnCommitCallbacks(execute=True):
+                mark_paid(code, "charge")
+                move_to_step(code, "on_the_way")
+            background.submit(int).result()
         self.assertEqual(call.call_count, 4)
         self.assertEqual(self.look(code)["step"], "on_the_way")
 

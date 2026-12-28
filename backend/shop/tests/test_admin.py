@@ -29,15 +29,26 @@ class ShopAdminTest(ShopTestCase):
 
     def count_queries(self, page):
         with CaptureQueriesContext(connection) as queries:
-            self.client.get(reverse(page))
+            self.client.get(page)
         return len(queries)
 
     def test_lists_cost_the_same_with_more_rows(self):
-        pages = (ORDERS, "admin:ledger_entry_changelist")
+        pages = (reverse(ORDERS), reverse("admin:ledger_entry_changelist"))
         self.add_rows(100)
         before = [self.count_queries(page) for page in pages]
         self.add_rows(200)
         self.assertEqual([self.count_queries(page) for page in pages], before)
+
+    def test_an_order_page_costs_the_same_with_more_items(self):
+        order = Order.objects.create(user=self.user, method="card", total=1)
+        page = reverse("admin:shop_order_change", args=[order.pk])
+        # The first visit also fills the caches of Django.
+        self.client.get(page)
+        costs = set()
+        for product in Product.objects.filter(kind="goods"):
+            OrderItem.objects.create(order=order, product=product, price=1)
+            costs.add(self.count_queries(page))
+        self.assertEqual(len(costs), 1)
 
     def pay(self, cart, method):
         code = self.code(cart, method)

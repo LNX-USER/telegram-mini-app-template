@@ -26,8 +26,8 @@ class AdminLoginForm(AuthenticationForm):
         try:
             data = super().clean()
         except forms.ValidationError:
-            cache.add(key, 0, LOCK_SECONDS)
-            cache.incr(key)
+            # Not incr(): in the database cache it would forget LOCK_SECONDS.
+            cache.set(key, cache.get(key, 0) + 1, LOCK_SECONDS)
             raise
         cache.delete(key)
         return data
