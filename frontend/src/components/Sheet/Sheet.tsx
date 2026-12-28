@@ -1,72 +1,68 @@
-import { motion, useDragControls } from 'motion/react';
-import { type ReactNode, useEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
+import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 
 import styles from './Sheet.module.css';
 
 interface Props {
   label: string;
+  /** False lets the sheet slide away, after that `onGone` takes it off the page. */
+  open: boolean;
   onClose: () => void;
+  onGone: () => void;
+  /** The part that can be dragged down. */
+  top: ReactNode;
   children: ReactNode;
 }
 
-const SPRING = { type: 'spring', stiffness: 420, damping: 38 } as const;
+const FAR_ENOUGH = 100;
 
-/**
- * Slides up over the app. Render it inside AnimatePresence.
- *
- * Not a <dialog>: a modal one makes the rest of the page dead, and the wallet
- * window of TON Connect must open above the sheet.
- */
-export function Sheet({ label, onClose, children }: Props) {
-  const panel = useRef<HTMLDivElement>(null);
-  const drag = useDragControls();
+/** Slides up over the app. The browser keeps the focus inside a modal <dialog>. */
+export function Sheet({ label, open, onClose, onGone, top, children }: Props) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const from = useRef<number | null>(null);
+  const [offset, setOffset] = useState(0);
 
-  useEffect(() => {
-    const app = document.getElementById('root')!;
-    const before = document.activeElement;
-    app.inert = true;
-    panel.current?.focus({ preventScroll: true });
-    return () => {
-      app.inert = false;
-      if (before instanceof HTMLElement) before.focus({ preventScroll: true });
-    };
-  }, []);
+  useEffect(() => dialog.current?.showModal(), []);
 
-  return createPortal(
-    <div className={styles.layer}>
-      <motion.div
-        className={styles.scrim}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        onClick={onClose}
-      />
-      <motion.div
-        ref={panel}
-        className={styles.panel}
-        role="dialog"
-        aria-modal="true"
-        aria-label={label}
-        tabIndex={-1}
-        initial={{ y: '100%' }}
-        animate={{ y: 0 }}
-        exit={{ y: '100%' }}
-        transition={SPRING}
-        drag="y"
-        dragControls={drag}
-        dragListener={false}
-        dragConstraints={{ top: 0, bottom: 0 }}
-        dragElastic={{ top: 0, bottom: 1 }}
-        onDragEnd={(_, { offset, velocity }) => {
-          if (offset.y > 120 || velocity.y > 500) onClose();
+  function drag(event: PointerEvent) {
+    if (from.current !== null) setOffset(Math.max(0, event.clientY - from.current));
+  }
+
+  function drop() {
+    if (from.current === null) return;
+    from.current = null;
+    if (offset > FAR_ENOUGH) onClose();
+    else setOffset(0);
+  }
+
+  return (
+    <dialog
+      ref={dialog}
+      className={`${styles.sheet} ${open ? '' : styles.closing}`}
+      style={{ translate: `0 ${offset}px` }}
+      aria-label={label}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      // The backdrop belongs to the dialog, everything else is in the panel.
+      onClick={(event) => event.target === dialog.current && onClose()}
+      onAnimationEnd={(event) => {
+        if (!open && event.target === dialog.current) onGone();
+      }}
+    >
+      <div
+        className={styles.top}
+        onPointerDown={(event) => {
+          event.currentTarget.setPointerCapture(event.pointerId);
+          from.current = event.clientY;
         }}
-        onKeyDown={(event) => event.key === 'Escape' && onClose()}
+        onPointerMove={drag}
+        onPointerUp={drop}
+        onPointerCancel={drop}
       >
-        <div className={styles.grip} onPointerDown={(event) => drag.start(event)} />
-        {children}
-      </motion.div>
-    </div>,
-    document.body,
+        {top}
+      </div>
+      {children}
+    </dialog>
   );
 }

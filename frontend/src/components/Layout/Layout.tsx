@@ -1,29 +1,20 @@
-import { Outlet, useLocation, useNavigate } from 'react-router';
+import { Outlet, useLocation } from 'react-router';
 
 import { useBackButton } from '@telegram/hooks';
 
 import styles from './Layout.module.css';
-import { Tabs } from './Tabs';
-
-/** /shop/crown → /shop → /, and nowhere from there. */
-function parentOf(pathname: string): string | null {
-  if (pathname === '/') return null;
-  return pathname.slice(0, pathname.lastIndexOf('/')) || '/';
-}
+import { useBack } from './useBack';
 
 export function Layout() {
   const { pathname } = useLocation();
-  const parent = parentOf(pathname);
-  const navigate = useNavigate();
-  useBackButton(parent === null ? null : () => void navigate(parent));
+  const back = useBack();
+  useBackButton(pathname === '/' ? null : back);
 
+  // The sheet of an item lies over the menu, which must not scroll to the top for it.
+  const screen = pathname.startsWith('/item/') ? '/' : pathname;
   return (
-    <div className={styles.layout}>
-      {/* A new tab is a new element, so it starts from the top. */}
-      <main key={pathname.split('/')[1]} className={styles.main}>
-        <Outlet />
-      </main>
-      <Tabs />
-    </div>
+    <main key={screen} className={styles.main}>
+      <Outlet />
+    </main>
   );
 }

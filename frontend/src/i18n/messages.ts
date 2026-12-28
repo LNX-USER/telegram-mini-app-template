@@ -6,7 +6,7 @@ import { ru } from './ru';
 
 export type { Messages };
 
-/** const t = useMessages(); then t.shop.title or t.home.won(25). */
+/** const t = useMessages(); then t.cart.title or t.menu.addFor('$4.50'). */
 export const useMessages = (): Messages => (useLanguage() === 'ru' ? ru : en);
 
 /** 1250 becomes "1,250" or "1 250". */
