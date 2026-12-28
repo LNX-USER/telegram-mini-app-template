@@ -1,7 +1,6 @@
 name: CI
 on:
   push:
-    branches: [main]
   pull_request:
 
 permissions:
@@ -74,6 +73,7 @@ jobs:
           POSTGRES_PASSWORD: only-for-this-check
           TELEGRAM_BOT_TOKEN: "1:only-for-this-check"
         run: |
+          # --wait counts the finished migration as a failure, the checks below decide.
           docker compose -f compose.prod.yml up --build --wait db migrate api web || true
           curl --insecure --fail --silent --retry 10 --retry-all-errors https://localhost/api/config/
           test "$(curl -ks -o /dev/null -w '%{http_code}' https://localhost/api/me/)" = 401
