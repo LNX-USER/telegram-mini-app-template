@@ -1,37 +1,45 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
-import type { Method, Product } from '@api/types';
+import type { Order } from '@api/types';
+import { errorText, useMessages } from '@i18n/messages';
 import { useSession } from '@session/context';
 import { haptic } from '@telegram/webApp';
 
-import { pay, type PayResult } from './pay';
+import { pay, type Purchase } from './pay';
 
-export type PaymentStep = 'choosing' | 'waiting' | 'refused' | PayResult;
+/** `onSent` runs when the money has left, also before the server has seen it. */
+export function usePayment(onSent: (order: Order) => unknown) {
+  const t = useMessages();
+  const { config, refresh } = useSession();
+  const [waiting, setWaiting] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  // The state is one render late, a double tap is faster.
+  const busy = useRef(false);
 
-interface Payment {
-  step: PaymentStep;
-  /** Why the server refused. */
-  error?: unknown;
-}
-
-export function usePayment(product: Product, onPaid: () => Promise<void>) {
-  const { config, refreshUser } = useSession();
-  const [payment, setPayment] = useState<Payment>({ step: 'choosing' });
-
-  async function start(method: Method, delivery?: string) {
-    setPayment({ step: 'waiting' });
+  async function start(purchase: Purchase) {
+    if (busy.current) return;
+    busy.current = true;
+    setWaiting(true);
+    setProblem(null);
     try {
-      const step = await pay({ product, method, delivery, emulator: config.emulator });
-      if (step === 'paid') {
-        haptic.success();
-        await Promise.all([refreshUser(), onPaid()]);
+      const { result, order } = await pay(purchase, config.emulator);
+      if (result === 'cancelled' || result === 'failed') {
+        if (result === 'failed') haptic.error();
+        setProblem(t.payment[result]);
+      } else {
+        if (result === 'paid') haptic.success();
+        await refresh();
+        await onSent(order);
       }
-      setPayment({ step });
     } catch (error) {
       haptic.error();
-      setPayment({ step: 'refused', error });
+      setProblem(errorText(t, error));
+      // The menu or the bonuses may have changed since the last answer.
+      void refresh();
     }
+    busy.current = false;
+    setWaiting(false);
   }
 
-  return { ...payment, start };
+  return { waiting, problem, start };
 }
