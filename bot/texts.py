@@ -6,8 +6,9 @@ What it writes about orders comes from the backend, see backend/shop/texts.py.
 from config import APP_NAME, SUPPORT_CONTACT
 
 EN = {
-    "welcome": f"Hi! This is {APP_NAME}. Coffee and fresh pastries, brought to your door. "
-    "Open the menu and pick what you like.",
+    "welcome": f"Hi! 👋 This is {APP_NAME}.\n\n"
+    "☕ Coffee and fresh pastries, brought to your door 🥐\n\n"
+    "Open the menu and pick what you like 👇",
     "open": "Open the menu",
     "community": "Community",
     "pay_later": "Payments are not available right now. Try again in a minute.",
@@ -21,8 +22,9 @@ EN = {
 }
 
 RU = {
-    "welcome": f"Привет! Это {APP_NAME}. Кофе и свежая выпечка с доставкой. "
-    "Открой меню и выбери, что нравится.",
+    "welcome": f"Привет! 👋 Это {APP_NAME}.\n\n"
+    "☕ Кофе и свежая выпечка с доставкой 🥐\n\n"
+    "Открой меню и выбери, что нравится 👇",
     "open": "Открыть меню",
     "community": "Сообщество",
     "pay_later": "Оплата сейчас недоступна. Попробуй через минуту.",

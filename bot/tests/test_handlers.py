@@ -1,6 +1,7 @@
 from unittest import mock
 
-from aiogram.methods import AnswerPreCheckoutQuery, SendMessage
+from aiogram.exceptions import TelegramBadRequest
+from aiogram.methods import AnswerPreCheckoutQuery, SendMessage, SendPhoto
 
 from handlers import payments
 from services.backend import BackendUnavailable
@@ -60,15 +61,24 @@ class PaymentsTest(BotTestCase):
 class StartTest(BotTestCase):
     async def test_answers_and_saves_the_inviter(self):
         await self.feed(message=self.message(text="/start ref_ABC"))
-        [answer] = self.sent(SendMessage)
-        self.assertEqual(answer.text, RU["welcome"])
+        [answer] = self.sent(SendPhoto)
+        self.assertEqual(answer.caption, RU["welcome"])
         self.backend.save_user.assert_awaited_once_with(1, "ann", "Ann", "ref_ABC")
 
     async def test_answers_even_if_the_backend_is_down(self):
         self.backend.save_user.side_effect = BackendUnavailable("down")
         with self.assertLogs("handlers.start", "WARNING"):
             await self.feed(message=self.message(text="/start"))
-        self.assertEqual(len(self.sent(SendMessage)), 1)
+        self.assertEqual(len(self.sent(SendPhoto)), 1)
+
+    async def test_welcomes_even_if_the_reaction_fails(self):
+        refusal = TelegramBadRequest(mock.Mock(), "REACTION_INVALID")
+        with (
+            mock.patch("aiogram.types.Message.react", side_effect=refusal),
+            self.assertLogs("handlers.start", "WARNING"),
+        ):
+            await self.feed(message=self.message(text="/start"))
+        self.assertEqual(len(self.sent(SendPhoto)), 1)
 
     def test_both_languages_have_the_same_texts(self):
         self.assertEqual(EN.keys(), RU.keys())

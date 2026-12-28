@@ -133,7 +133,7 @@ Goods also pass `address`, and a method from `methodsFor(total, config, user)` i
 - Colours: `--main`, its dark pair `--deep` and `--accent` in `frontend/src/styles/tokens.css`. Telegram's header and bottom bar follow.
 - Pictures have colours of their own: `frontend/public/products/`, `public/art/`, `icon.svg`, `icon.png`.
 - The admin: `UNFOLD["COLORS"]` in `backend/config/settings.py`.
-- The name: `APP_NAME` in `.env` for the bot, the admin and the wallet, `shopName` in `src/i18n/en.ts` and `ru.ts` for the app. The greeting is in `bot/texts.py`.
+- The name: `APP_NAME` in `.env` for the bot, the admin and the wallet, `shopName` in `src/i18n/en.ts` and `ru.ts` for the app. The greeting is in `bot/texts.py`. Its banner is `bot/images/welcome.jpg`, 1280x720.
 
 ### Make the shop your own, keep only payments
 
