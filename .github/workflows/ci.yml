@@ -1,0 +1,68 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 20
+    env:
+      DJANGO_DEBUG: "true"
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - name: Migrations match the models
+        run: uv run manage.py makemigrations --check --dry-run
+        working-directory: backend
+      # Postgres, because the tests of parallel payments are skipped on SQLite.
+      - run: uv run manage.py test
+        working-directory: backend
+      - run: uv run python -m unittest
+        working-directory: bot
+      - name: requirements.txt matches uv.lock
+        run: |
+          uv export --quiet --no-hashes --no-dev --no-header --no-annotate -o requirements.txt
+          git diff --exit-code requirements.txt
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: yarn
+          cache-dependency-path: frontend/yarn.lock
+      - run: yarn install --frozen-lockfile
+      - run: yarn lint
+      - run: yarn test
+      - run: yarn build
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: One command start works
+        run: |
+          docker compose up --build --wait
+          curl --fail --silent http://localhost:5173/api/config/ | grep '"emulator":true'
+      - run: docker build --target web .
