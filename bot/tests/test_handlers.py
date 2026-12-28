@@ -50,7 +50,7 @@ class PaymentsTest(BotTestCase):
             mock.patch.object(payments, "SUPPORT_CONTACT", "@help"),
             mock.patch.object(payments, "TERMS_URL", "https://example.com/terms"),
         ):
-            await self.feed(message=self.message(text="/paysupport"))
+            await self.feed(message=self.message(text="/support"))
             await self.feed(message=self.message(text="/terms"))
         support, terms = self.sent(SendMessage)
         self.assertEqual(support.text, RU["support"])

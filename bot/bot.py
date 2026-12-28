@@ -9,20 +9,12 @@ from config import ADMIN_IDS, BACKEND_URL, BOT_SECRET, OUTBOX_PATH, TELEGRAM_BOT
 from handlers import broadcast, payments, start
 from services.backend import Backend
 from services.outbox import Outbox
-from texts import text
 
 logger = logging.getLogger(__name__)
 
 dispatcher = Dispatcher()
 # Payments go first: no other handler may take a message that carries money.
 dispatcher.include_routers(payments.router, broadcast.router, start.router)
-
-
-async def tell_buyer(bot: Bot, note: dict, answer: dict) -> None:
-    if answer.get("status") != "paid" or "chat_id" not in note:
-        return
-    key = "paid_coins" if answer["coins"] else "paid"
-    await bot.send_message(note["chat_id"], text(key, note["language"], coins=answer["coins"]))
 
 
 async def tell_admins(bot: Bot, path: str, data: dict) -> None:
@@ -41,7 +33,7 @@ async def main() -> None:
 
     bot = Bot(TELEGRAM_BOT_TOKEN)
     backend = Backend(BACKEND_URL, BOT_SECRET)
-    outbox = Outbox(OUTBOX_PATH, backend, partial(tell_buyer, bot), partial(tell_admins, bot))
+    outbox = Outbox(OUTBOX_PATH, backend, partial(tell_admins, bot))
 
     # Keep pending updates: a payment made while the bot was down is one of them.
     await bot.delete_webhook(drop_pending_updates=False)

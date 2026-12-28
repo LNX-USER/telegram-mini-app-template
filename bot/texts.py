@@ -1,36 +1,37 @@
-"""Everything the bot says to users. Messages for admins stay in English."""
+"""Everything the bot answers to users. Messages for admins stay in English.
+
+What it writes about orders comes from the backend, see backend/shop/texts.py.
+"""
 
 from config import APP_NAME, SUPPORT_CONTACT
 
 EN = {
-    "welcome": f"Welcome to {APP_NAME}. A free chest waits for you every day.",
-    "open": "Open",
+    "welcome": f"Hi! This is {APP_NAME}. Coffee and fresh pastries, brought to your door. "
+    "Open the menu and pick what you like.",
+    "open": "Open the menu",
     "community": "Community",
-    "paid": "Payment received. Your purchase is in the app.",
-    "paid_coins": "Payment received. {coins} coins are on your balance.",
     "pay_later": "Payments are not available right now. Try again in a minute.",
-    "invalid_invoice": "This invoice is not valid. Open the shop again.",
+    "invalid_invoice": "This invoice is not valid. Open the menu and order again.",
     "already_paid": "This order is already paid.",
-    "not_sold": "This product is no longer sold.",
+    "not_sold": "Something in this order is no longer sold. Open the menu and order again.",
     "already_owned": "You already have this.",
-    "support": f"Something wrong with a payment? Write to {SUPPORT_CONTACT} "
-    "and attach the receipt from this chat. We can return your Stars.",
+    "support": f"Something wrong with an order or a payment? Write to {SUPPORT_CONTACT} "
+    "and add the order number. Telegram support cannot help with orders in this shop.",
     "terms": "Terms of use: {url}",
 }
 
 RU = {
-    "welcome": f"Добро пожаловать в {APP_NAME}. Каждый день тебя ждёт бесплатный сундук.",
-    "open": "Открыть",
+    "welcome": f"Привет! Это {APP_NAME}. Кофе и свежая выпечка с доставкой. "
+    "Открой меню и выбери, что нравится.",
+    "open": "Открыть меню",
     "community": "Сообщество",
-    "paid": "Оплата получена. Покупка уже в приложении.",
-    "paid_coins": "Оплата получена. На баланс пришло {coins} монет.",
     "pay_later": "Оплата сейчас недоступна. Попробуй через минуту.",
-    "invalid_invoice": "Этот счёт не подходит. Открой магазин ещё раз.",
+    "invalid_invoice": "Этот счёт не подходит. Открой меню и собери заказ ещё раз.",
     "already_paid": "Этот заказ уже оплачен.",
-    "not_sold": "Этот товар больше не продаётся.",
+    "not_sold": "Чего-то из заказа больше нет в продаже. Открой меню и собери заказ ещё раз.",
     "already_owned": "У тебя это уже есть.",
-    "support": f"Проблема с оплатой? Напиши {SUPPORT_CONTACT} "
-    "и приложи чек из этого чата. Мы можем вернуть Stars.",
+    "support": f"Что-то не так с заказом или оплатой? Напиши {SUPPORT_CONTACT} "
+    "и укажи номер заказа. Поддержка Telegram с заказами этого магазина не поможет.",
     "terms": "Условия использования: {url}",
 }
 

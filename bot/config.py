@@ -16,7 +16,7 @@ BOT_SECRET = env("BOT_SECRET")
 BACKEND_URL = env("BACKEND_URL", "http://127.0.0.1:8000").rstrip("/")
 OUTBOX_PATH = env("OUTBOX_PATH", "outbox.sqlite3")
 
-APP_NAME = env("APP_NAME", "Mini App")
+APP_NAME = env("APP_NAME", "Corner Coffee")
 WEB_APP_URL = env("WEB_APP_URL")
 COMMUNITY_URL = env("COMMUNITY_URL")
 SUPPORT_CONTACT = env("SUPPORT_CONTACT")

@@ -39,18 +39,17 @@ async def successful_payment(message: Message, outbox: Outbox) -> None:
             "amount": payment.total_amount,
             "charge_id": payment.telegram_payment_charge_id,
         },
-        note={"chat_id": message.chat.id, "language": message.from_user.language_code},
     )
 
 
 @router.message(F.refunded_payment)
 async def refunded_payment(message: Message, outbox: Outbox) -> None:
     charge_id = message.refunded_payment.telegram_payment_charge_id
-    outbox.put("refunds/", {"charge_id": charge_id}, note={})
+    outbox.put("refunds/", {"charge_id": charge_id})
 
 
-# Telegram requires a bot that takes Stars to answer these two commands.
-@router.message(Command("paysupport"))
+# Telegram requires a bot that takes payments to answer these commands.
+@router.message(Command("paysupport", "support"))
 async def pay_support(message: Message) -> None:
     if not SUPPORT_CONTACT:
         logger.error("Set SUPPORT_CONTACT in .env, /paysupport has nothing to say")

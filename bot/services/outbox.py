@@ -17,28 +17,25 @@ logger = logging.getLogger(__name__)
 FIRST_DELAY = 1
 MAX_DELAY = 60
 
-OnDone = Callable[[dict, dict], Awaitable[None]]
 OnRefused = Callable[[str, dict], Awaitable[None]]
 
 
 class Outbox:
-    def __init__(self, path: str, backend: Backend, on_done: OnDone, on_refused: OnRefused):
+    def __init__(self, path: str, backend: Backend, on_refused: OnRefused):
         self._db = sqlite3.connect(path, autocommit=True)
         self._db.execute(
             "CREATE TABLE IF NOT EXISTS job ("
-            "id INTEGER PRIMARY KEY, path TEXT NOT NULL, data TEXT NOT NULL, note TEXT NOT NULL, "
+            "id INTEGER PRIMARY KEY, path TEXT NOT NULL, data TEXT NOT NULL, "
             "refused INTEGER NOT NULL DEFAULT 0, UNIQUE (path, data))"
         )
         self._backend = backend
-        self._on_done = on_done
         self._on_refused = on_refused
         self._wake = asyncio.Event()
 
-    def put(self, path: str, data: dict, note: dict) -> None:
-        """Save a request. The note comes back when the backend has accepted it."""
+    def put(self, path: str, data: dict) -> None:
         self._db.execute(
-            "INSERT OR IGNORE INTO job (path, data, note) VALUES (?, ?, ?)",
-            (path, json.dumps(data, sort_keys=True), json.dumps(note)),
+            "INSERT OR IGNORE INTO job (path, data) VALUES (?, ?)",
+            (path, json.dumps(data, sort_keys=True)),
         )
         self._wake.set()
 
@@ -55,14 +52,14 @@ class Outbox:
         """
         while True:
             job = self._db.execute(
-                "SELECT id, path, data, note FROM job WHERE refused = 0 ORDER BY id LIMIT 1"
+                "SELECT id, path, data FROM job WHERE refused = 0 ORDER BY id LIMIT 1"
             ).fetchone()
             if job is None:
                 return True
-            job_id, path, raw, note = job
+            job_id, path, raw = job
             data = json.loads(raw)
             try:
-                answer = await self._backend.request("POST", path, data)
+                await self._backend.request("POST", path, data)
             except BackendUnavailable as error:
                 logger.warning("Will retry: %s", error)
                 return False
@@ -70,15 +67,14 @@ class Outbox:
                 # Kept in the file, so a person can look into it.
                 logger.error("Refused: %s", error)
                 self._db.execute("UPDATE job SET refused = 1 WHERE id = ?", (job_id,))
-                await self._quietly(self._on_refused(path, data))
+                await self._report(path, data)
             else:
                 self._db.execute("DELETE FROM job WHERE id = ?", (job_id,))
-                await self._quietly(self._on_done(json.loads(note), answer))
 
-    async def _quietly(self, message: Awaitable[None]) -> None:
-        """A user who blocked the bot must not stop the queue."""
+    async def _report(self, path: str, data: dict) -> None:
+        """A message that did not go out must not stop the queue."""
         try:
-            await message
+            await self._on_refused(path, data)
         except Exception:
             logger.warning("Could not send a message about a payment", exc_info=True)
 
