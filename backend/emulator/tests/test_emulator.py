@@ -3,7 +3,7 @@ from io import StringIO
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 
-from shop.tests.base import ShopTestCase
+from shop.tests.base import CART, ShopTestCase
 from users.models import CustomUser
 
 
@@ -17,20 +17,42 @@ class EmulatorTest(ShopTestCase):
         response = self.client.get("/api/dev/init-data/?id=bob")
         self.assertEqual((response.status_code, response.json()["code"]), (400, "invalid"))
 
-    def test_a_test_payment_credits_coins_once(self):
-        answer = self.buy("coins-600", "stars").json()
-        code = answer["order"]["code"]
-        self.assertEqual(answer["invoice_link"], f"https://t.me/$dev-{code}")
-        self.assertEqual(self.client.get(f"/api/dev/invoices/{code}/").json()["stars"], 250)
+    def pay(self, code):
+        with self.captureOnCommitCallbacks(execute=True):
+            return self.client.post(f"/api/dev/invoices/{code}/").status_code
 
-        self.client.post(f"/api/dev/invoices/{code}/")
-        self.assertEqual(self.client.post(f"/api/dev/invoices/{code}/").status_code, 409)
-        self.assertEqual(self.balance(), 600)
+    def test_a_test_card_pays_an_order_once(self):
+        answer = self.buy(CART, "card", language="ru").json()
+        code, number = answer["order"]["code"], answer["order"]["number"]
+        self.assertEqual(answer["invoice_link"], f"https://t.me/$dev-{code}")
+        self.assertEqual(
+            self.client.get(f"/api/dev/invoices/{code}/").json(),
+            {
+                "title": f"Заказ {number}",
+                "lines": [
+                    {"label": "2 × Латте", "amount": 900},
+                    {"label": "1 × Круассан", "amount": 340},
+                ],
+                "amount": 1240,
+                "currency": "USD",
+            },
+        )
+        self.assertEqual([self.pay(code), self.pay(code)], [200, 409])
+        [message] = self.client.get("/api/dev/messages/").json()
+        self.assertEqual(message["chat_id"], 1)
+        self.assertIn(f"Заказ {number} оплачен", message["text"])
+
+    def test_test_stars_open_the_guide(self):
+        code = self.code({"guide": 1}, "stars")
+        invoice = self.client.get(f"/api/dev/invoices/{code}/").json()
+        self.assertEqual((invoice["amount"], invoice["currency"]), (150, "XTR"))
+        self.pay(code)
+        self.assertEqual(self.look(code)["status"], "paid")
 
     def test_a_test_transfer_pays_the_order(self):
-        code = self.buy("tee", "ton", delivery="Ann, 1 Main St").json()["order"]["code"]
+        code = self.code(CART, "ton")
         self.client.post(f"/api/dev/transfers/{code}/")
-        self.assertEqual(self.api.get(f"/api/orders/{code}/").json()["status"], "paid")
+        self.assertEqual(self.look(code)["status"], "paid")
 
 
 class DemoAdminTest(TestCase):

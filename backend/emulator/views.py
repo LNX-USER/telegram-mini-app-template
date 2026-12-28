@@ -7,6 +7,7 @@ in and mark orders as paid without money, so never include them elsewhere.
 import uuid
 
 from django.conf import settings
+from django.core.cache import cache
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
 from rest_framework.generics import get_object_or_404
@@ -15,8 +16,9 @@ from rest_framework.response import Response
 from config.errors import Refusal
 from config.views import OpenView
 from shop.models import Order
-from shop.services import stars
-from shop.services.orders import mark_paid
+from shop.services import invoices
+from shop.services.orders import mark_paid, with_items
+from telegram.bot_api import EMULATOR_CHAT
 from telegram.init_data import sign_init_data
 
 
@@ -48,25 +50,34 @@ class InitDataView(OpenView):
 class InvoiceView(OpenView):
     """What the payment sheet shows, and what happens when it is confirmed."""
 
+    def get_order(self, code) -> Order:
+        orders = with_items(Order.objects.filter(method__in=invoices.KINDS))
+        return get_object_or_404(orders, code=code)
+
     def get(self, request, code):
-        order = get_object_or_404(
-            Order.objects.select_related("product"), code=code, method=Order.Method.STARS
+        order = self.get_order(code)
+        invoice = invoices.invoice_for(order)
+        return Response(
+            {
+                "title": invoice["title"],
+                "lines": invoice["prices"],
+                "amount": order.total,
+                "currency": invoice["currency"],
+            }
         )
-        title = {"en": order.product.title_en, "ru": order.product.title_ru}
-        return Response({"title": title, "stars": order.price})
 
     def post(self, request, code):
-        order = get_object_or_404(Order, code=code, method=Order.Method.STARS)
+        order = self.get_order(code)
         payment = {
             "code": code,
             "user_id": order.user_id,
-            "currency": stars.CURRENCY,
-            "amount": order.price,
+            "currency": invoices.invoice_for(order)["currency"],
+            "amount": order.total,
         }
         # The same two steps that the real bot goes through.
-        if stars.pre_checkout_error(**payment):
+        if invoices.pre_checkout_error(**payment):
             raise Refusal("payment_failed")
-        stars.apply_payment(**payment, charge_id=f"dev-{uuid.uuid4().hex}")
+        invoices.apply_payment(**payment, charge_id=f"dev-{uuid.uuid4().hex}")
         return Response({"status": "paid"})
 
 
@@ -78,3 +89,11 @@ class TransferView(OpenView):
         order = get_object_or_404(Order, code=code, method=Order.Method.TON)
         mark_paid(order.code, f"dev-{uuid.uuid4().hex}")
         return Response({"status": "paid"})
+
+
+@extend_schema(exclude=True)
+class MessagesView(OpenView):
+    """The last messages of the bot, oldest first."""
+
+    def get(self, request):
+        return Response(cache.get(EMULATOR_CHAT, []))
