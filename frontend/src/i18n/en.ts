@@ -2,6 +2,7 @@ import type { Order, Step } from '@api/types';
 
 const plural = new Intl.PluralRules('en');
 const bonuses = (n: number) => (plural.select(n) === 'one' ? 'bonus' : 'bonuses');
+const stars = (n: string) => `${n} ${n === '1' ? 'Star' : 'Stars'}`;
 
 const steps: Record<Step, string> = {
   making: 'Being made',
@@ -28,7 +29,7 @@ export const en = {
     more: (title: string) => `One more: ${title}`,
     less: (title: string) => `One less: ${title}`,
     viewOrder: (total: string) => `View order, ${total}`,
-    stars: (n: string) => `${n} Stars`,
+    stars,
     read: 'Read',
     profile: 'Profile and orders',
   },
@@ -46,7 +47,7 @@ export const en = {
     commentHint: 'Ring twice, for example',
     payWith: 'Pay with',
     noMethods: 'Payments are not set up in this shop yet.',
-    methods: { card: 'Card', ton: 'TON', bonuses: 'Bonuses', stars: 'Stars' },
+    methods: { card: 'Card', ton: 'Gram', bonuses: 'Bonuses', stars: 'Stars' },
     bonusesOf: (price: string, all: string) => `${price} of ${all}`,
     pay: (total: string) => `Pay ${total}`,
     payBonuses: (n: number, text: string) => `Pay ${text} ${bonuses(n)}`,
@@ -72,7 +73,7 @@ export const en = {
       refunding: 'The money is going back',
     },
     text: {
-      pending: 'It takes a few seconds, with TON up to a minute.',
+      pending: 'It takes a few seconds, with Gram up to a minute.',
       making: 'The bot will write to you when it leaves.',
       on_the_way: 'The bot will write to you when it arrives.',
       delivered: 'Delivered. See you next time.',
@@ -86,8 +87,14 @@ export const en = {
     toMenu: 'Back to the menu',
     open: 'Open',
   },
+  demo: {
+    goods: 'This is a demo, nothing will be delivered.',
+    card: 'Use the test card 4242 4242 4242 4242, any future date and any CVC.',
+    ton: 'Gram is real, it will leave your wallet.',
+    stars: 'This is a demo, but the Stars are real. The guide opens right away.',
+  },
   digital: {
-    buy: (stars: string) => `Buy for ${stars} Stars`,
+    buy: (n: string) => `Buy for ${stars(n)}`,
     andMore: (n: number) => `and ${n} more`,
     pending: 'The payment is on its way. It will open right here.',
     late: 'We have not seen the payment. If the Stars are gone, write to support, otherwise try again.',

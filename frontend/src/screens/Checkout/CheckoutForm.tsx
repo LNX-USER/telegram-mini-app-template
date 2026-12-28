@@ -14,6 +14,7 @@ import { useFrame, useMainButton } from '@telegram/hooks';
 import { haptic } from '@telegram/webApp';
 
 import styles from './CheckoutForm.module.css';
+import { DemoNote } from './DemoNote';
 import { Lines } from './Lines';
 import { PayWith } from './PayWith';
 import { TextField } from './TextField';
@@ -91,6 +92,7 @@ export function CheckoutForm({ lines, total }: { lines: CartLine[]; total: numbe
           onChange={setComment}
         />
         <PayWith methods={methods} value={method} total={total} onChange={setPicked} />
+        {config.demo && method && <DemoNote method={method} />}
       </fieldset>
       <p className={styles.problem} role="alert">
         {problem}

@@ -95,6 +95,7 @@ class ConfigTest(TestCase):
             self.config(),
             {
                 "emulator": True,
+                "demo": False,
                 "bot_username": "your_bot",
                 "currency": "USD",
                 "methods": ["card", "ton", "bonuses"],

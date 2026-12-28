@@ -151,6 +151,9 @@ SPECTACULAR_SETTINGS = {
 # one visit can last.
 TELEGRAM_AUTH_MAX_AGE_SECONDS = 86_400
 
+# A public show case: the app warns that nothing is delivered.
+DEMO = env_bool("DEMO")
+
 # They get a message about every paid order.
 ADMIN_IDS = [int(value) for value in env_list("ADMIN_IDS")]
 

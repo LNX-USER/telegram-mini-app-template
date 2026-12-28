@@ -3,6 +3,7 @@ import type { Messages } from './en';
 const plural = new Intl.PluralRules('ru');
 const forms: Record<string, string> = { one: 'бонус', few: 'бонуса', many: 'бонусов' };
 const bonuses = (n: number) => forms[plural.select(n)] ?? 'бонуса';
+const stars = (n: string) => `${n} ${n === '1' ? 'Star' : 'Stars'}`;
 
 export const ru: Messages = {
   locale: 'ru',
@@ -21,7 +22,7 @@ export const ru: Messages = {
     more: (title) => `Ещё один: ${title}`,
     less: (title) => `На один меньше: ${title}`,
     viewOrder: (total) => `Мой заказ, ${total}`,
-    stars: (n) => `${n} Stars`,
+    stars,
     read: 'Читать',
     profile: 'Профиль и заказы',
   },
@@ -40,7 +41,7 @@ export const ru: Messages = {
     commentHint: 'Например, позвонить дважды',
     payWith: 'Чем оплатить',
     noMethods: 'В этом магазине ещё не настроена оплата.',
-    methods: { card: 'Карта', ton: 'TON', bonuses: 'Бонусы', stars: 'Stars' },
+    methods: { card: 'Карта', ton: 'Gram', bonuses: 'Бонусы', stars: 'Stars' },
     bonusesOf: (price, all) => `${price} из ${all}`,
     pay: (total) => `Оплатить ${total}`,
     payBonuses: (n, text) => `Отдать ${text} ${bonuses(n)}`,
@@ -66,7 +67,7 @@ export const ru: Messages = {
       refunding: 'Деньги возвращаются',
     },
     text: {
-      pending: 'Обычно это пара секунд, с TON до минуты.',
+      pending: 'Обычно это пара секунд, с Gram до минуты.',
       making: 'Бот напишет, когда заказ поедет.',
       on_the_way: 'Бот напишет, когда заказ приедет.',
       delivered: 'Заказ доставлен. До встречи.',
@@ -80,8 +81,14 @@ export const ru: Messages = {
     toMenu: 'Вернуться в меню',
     open: 'Открыть',
   },
+  demo: {
+    goods: 'Это демо, заказ не приедет.',
+    card: 'Карта тестовая: 4242 4242 4242 4242, срок любой будущий, CVC любой.',
+    ton: 'Gram настоящие, они уйдут с кошелька.',
+    stars: 'Это демо, но Stars настоящие. Гид откроется сразу.',
+  },
   digital: {
-    buy: (stars) => `Купить за ${stars} Stars`,
+    buy: (n) => `Купить за ${stars(n)}`,
     andMore: (n) => `и ещё ${n}`,
     pending: 'Платёж в пути. Всё откроется прямо здесь.',
     late: 'Мы не видим оплату. Если Stars списались, напиши в поддержку, если нет, попробуй ещё раз.',

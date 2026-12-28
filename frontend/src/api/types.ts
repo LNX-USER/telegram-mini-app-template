@@ -14,6 +14,8 @@ export type Method = 'card' | 'ton' | 'bonuses' | 'stars';
 export interface AppConfig {
   /** True on a developer machine without a bot token. */
   emulator: boolean;
+  /** A public show case: the app says before a payment that nothing is delivered. */
+  demo: boolean;
   bot_username: string;
   currency: string;
   /** Ways to pay for goods that are set up on this server. */

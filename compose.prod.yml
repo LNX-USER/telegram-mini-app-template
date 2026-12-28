@@ -14,6 +14,7 @@ x-server: &server
     APP_NAME: ${APP_NAME:-Corner Coffee}
     TIME_ZONE: ${TIME_ZONE:-UTC}
     ADMIN_IDS: ${ADMIN_IDS:-}
+    DEMO: ${DEMO:-}
     INVITE_BONUS: ${INVITE_BONUS:-200}
     CURRENCY: ${CURRENCY:-USD}
     PROVIDER_TOKEN: ${PROVIDER_TOKEN:-}

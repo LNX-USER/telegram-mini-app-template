@@ -30,6 +30,7 @@ class HealthView(OpenView):
 
 class ConfigSerializer(serializers.Serializer):
     emulator = serializers.BooleanField()
+    demo = serializers.BooleanField()
     bot_username = serializers.CharField()
     currency = serializers.CharField()
     methods = serializers.ListField(child=serializers.CharField(), help_text="For goods.")
@@ -44,6 +45,7 @@ class ConfigView(OpenView):
     def get(self, request):
         config = {
             "emulator": settings.EMULATOR,
+            "demo": settings.DEMO,
             "bot_username": bot_username(),
             "currency": settings.CURRENCY,
             "methods": goods_methods(),

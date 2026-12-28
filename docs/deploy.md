@@ -36,6 +36,7 @@ You need a Linux server with [Docker](https://docs.docker.com/engine/install/) 2
    | `PROVIDER_TOKEN` | Card payments, see [telegram.md](telegram.md#connect-card-payments). Empty turns them off |
    | `TON_WALLET` | TON payments, see [TON](#ton). Empty turns them off |
    | `INVITE_BONUS` | Bonuses for an invite in cents, see [Invites](#invites). 200 by default, 0 turns it off |
+   | `DEMO` | `1` for a public show case: before a payment the app says that nothing is delivered |
 
    `WEB_APP_URL` stays empty, the server takes it from `DOMAIN`.
 

@@ -24,7 +24,7 @@ interface Props {
 export function Offer({ product, chapters, onBought }: Props) {
   const t = useMessages();
   const format = useNumber();
-  const { refresh } = useSession();
+  const { config, refresh } = useSession();
   // Remembered, so the guide is not bought again while the first payment is on its way.
   const pendingName = `pending:${product.slug}`;
   const [pending, setPending] = useState(() => recall<string | null>(pendingName, null));
@@ -58,6 +58,7 @@ export function Offer({ product, chapters, onBought }: Props) {
       <div className={styles.body}>
         <h1>{product.title}</h1>
         <p className={styles.soft}>{product.text}</p>
+        {config.demo && <p className={styles.needed}>{t.demo.stars}</p>}
         {pending ? (
           <PendingPurchase
             code={pending}
