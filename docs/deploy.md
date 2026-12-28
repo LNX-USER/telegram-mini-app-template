@@ -63,6 +63,25 @@ You need a Linux server with [Docker](https://docs.docker.com/engine/install/) 2
 
 8. In @BotFather set `https://your-domain` as the Main Mini App, the way it is done in [telegram.md](telegram.md), step 4. Send `/start` to the bot.
 
+## A server that already has a website
+
+If nginx or another web server holds ports 80 and 443, add the second file to every command:
+
+```bash
+docker compose -f compose.prod.yml -f compose.proxy.yml up -d --build
+```
+
+The app then answers with plain http on `127.0.0.1:8080`, change the port with `WEB_PORT` in `.env`. Give it a domain of its own and point your web server there. For nginx, next to your certificate:
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+}
+```
+
 ## Update and logs
 
 ```bash
