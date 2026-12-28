@@ -10,9 +10,10 @@
     "paths": {
       "@/*": ["./src/*"],
       "@api/*": ["./src/api/*"],
-      "@chest/*": ["./src/chest/*"],
+      "@cart/*": ["./src/cart/*"],
       "@components/*": ["./src/components/*"],
       "@i18n/*": ["./src/i18n/*"],
+      "@orders/*": ["./src/orders/*"],
       "@payments/*": ["./src/payments/*"],
       "@screens/*": ["./src/screens/*"],
       "@session/*": ["./src/session/*"],
