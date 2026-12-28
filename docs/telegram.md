@@ -95,6 +95,7 @@ Digital goods are sold for Stars only. Cards, TON and bonuses are for things you
 | The app does not open after a break | A new tunnel has a new address. Change it in `.env` and in @BotFather, then restart `dev.py` |
 | "Telegram did not confirm who you are" | The app was opened from another bot. The token in `.env` must belong to this one |
 | The emulator is gone | It turns off when a token is set. Empty `TELEGRAM_BOT_TOKEN` to get it back |
+| "This bot has a webhook" | Another project uses this bot. The template does not take it over, make a new one in @BotFather |
 | The bot complains about a conflict | The same token runs somewhere else. One bot, one copy |
 | No card at checkout | `PROVIDER_TOKEN` is empty |
 | No TON at checkout | `TON_WALLET` is empty, or there is no rate for your `CURRENCY`. The log of the API tells |

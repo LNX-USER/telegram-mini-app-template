@@ -27,16 +27,25 @@ async def tell_admins(bot: Bot, path: str, data: dict) -> None:
             logger.warning("Admin %s got no message: %s", admin_id, type(error).__name__)
 
 
+async def refuse_busy_bot(bot: Bot) -> None:
+    """Polling needs the webhook gone, and that would cut off the project that set it."""
+    if (await bot.get_webhook_info()).url:
+        raise SystemExit(
+            "This bot has a webhook, another project uses it. Take a new bot from @BotFather, "
+            "or remove the webhook yourself with the deleteWebhook method."
+        )
+
+
 async def main() -> None:
     if not TELEGRAM_BOT_TOKEN or not BOT_SECRET:
         raise SystemExit("Set TELEGRAM_BOT_TOKEN and BOT_SECRET in .env")
 
     bot = Bot(TELEGRAM_BOT_TOKEN)
+    async with bot:
+        await refuse_busy_bot(bot)
     backend = Backend(BACKEND_URL, BOT_SECRET)
     outbox = Outbox(OUTBOX_PATH, backend, partial(tell_admins, bot))
 
-    # Keep pending updates: a payment made while the bot was down is one of them.
-    await bot.delete_webhook(drop_pending_updates=False)
     sender = asyncio.create_task(outbox.run())
     try:
         await dispatcher.start_polling(bot, backend=backend, outbox=outbox)
