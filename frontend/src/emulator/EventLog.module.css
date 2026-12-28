@@ -28,4 +28,5 @@
   min-width: 0;
   font-weight: 500;
   overflow-wrap: anywhere;
+  white-space: pre-line;
 }
