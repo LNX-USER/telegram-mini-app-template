@@ -29,6 +29,9 @@ class OrderItemInline(TabularInline):
     fields = ("product", "quantity", "price")
     extra = 0
 
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related("product")
+
 
 @admin.register(Order)
 class OrderAdmin(ModelAdmin):

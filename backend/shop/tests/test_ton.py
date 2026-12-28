@@ -68,11 +68,12 @@ class TonTest(ShopTestCase):
             call_command("check_ton_payments", stdout=StringIO())
         return network
 
-    def transaction(self, code=None, tx_hash="tx1", description=None, **message):
+    def transaction(self, code=None, tx_hash="tx1", description=None, sent_at=None, **message):
         """The fields we read, as toncenter names them."""
         comment = {"@type": "text_comment", "comment": code or self.code}
         return {
             "hash": tx_hash,
+            "now": int((sent_at or timezone.now()).timestamp()),
             "description": {"type": "ord", "aborted": False} | (description or {}),
             "in_msg": {
                 "value": str(3_900_000_000),
@@ -134,10 +135,9 @@ class TonTest(ShopTestCase):
             answer = self.check(*others, self.transaction())
         self.assertEqual(answer.json()["status"], "paid")
 
-    def test_a_silent_network_is_not_a_failed_payment(self):
+    def test_a_silent_network_does_not_hide_the_order(self):
         response = self.check(status=500)
-        self.assertEqual((response.status_code, response.json()["code"]), (503, "try_later"))
-        self.assertEqual(Order.objects.get().status, "pending")
+        self.assertEqual((response.status_code, response.json()["status"]), (200, "pending"))
 
     def test_impatient_buyers_together_ask_the_network_once(self):
         other = self.order_coffee()["order"]["code"]
@@ -162,10 +162,47 @@ class TonTest(ShopTestCase):
 
     def test_an_order_is_looked_for_during_three_days(self):
         for age, status in ((4, "pending"), (2, "paid")):
-            Order.objects.update(created_at=timezone.now() - timedelta(days=age))
-            self.run_command(self.transaction())
+            created_at = timezone.now() - timedelta(days=age)
+            Order.objects.update(created_at=created_at)
+            self.run_command(self.transaction(sent_at=created_at + timedelta(minutes=59)))
             with self.subTest(days=age):
                 self.assertEqual(Order.objects.get().status, status)
+
+    @override_settings(ADMIN_IDS=[8])
+    def test_a_late_or_small_transfer_is_reported_once_and_does_not_pay(self):
+        order = Order.objects.get()
+        late = order.created_at + timedelta(minutes=61)
+        wrong = (
+            self.transaction(tx_hash="tx1", value="1500000000"),
+            self.transaction(tx_hash="tx2", sent_at=late),
+        )
+        with self.messages() as sent, self.assertLogs("shop.services.orders", "WARNING") as logs:
+            for _ in range(2):
+                self.run_command(*wrong)
+        reports = [
+            f"{order} is not paid: {problem}. Return the money or settle it with the buyer."
+            for problem in (
+                "3.9 TON came later than an hour after the checkout",
+                "1.5 TON came, the price is 3.9",
+            )
+        ]
+        self.assertEqual(sent, [(8, report) for report in reports])
+        self.assertEqual(len(logs.output), 2)
+        order.refresh_from_db()
+        self.assertEqual((order.status, order.wrong_transfers.count("\n")), ("pending", 2))
+
+    def test_a_full_transfer_after_a_small_one_pays(self):
+        small = self.transaction(tx_hash="tx1", value="1")
+        with self.assertLogs("shop.services.orders", "WARNING"):
+            self.run_command(self.transaction(tx_hash="tx2"), small)
+        order = Order.objects.get()
+        self.assertEqual((order.status, order.external_id), ("paid", "tx2"))
+
+    def test_an_old_order_gives_no_transfer(self):
+        """The buyer would pay a price that does not hold any more."""
+        key = str(Order.objects.get().key)
+        Order.objects.update(created_at=timezone.now() - timedelta(minutes=61))
+        self.assertNotIn("transfer", self.buy(CART, "ton", key=key).json())
 
     def test_a_wallet_can_read_who_asks_for_money(self):
         with self.settings(APP_NAME="Corner Coffee"):

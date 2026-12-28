@@ -15,10 +15,10 @@ from django.core.cache import cache
 from django.db.models import QuerySet
 from django.utils import timezone
 
-from config.errors import Refusal, TryLater
+from config.errors import Refusal
 from shop.models import Order
 
-from .orders import mark_paid, with_items
+from .orders import mark_paid, report_wrong_transfer, with_items
 from .ton_rate import ton_rate
 
 logger = logging.getLogger(__name__)
@@ -28,14 +28,16 @@ HOSTS = {"mainnet": "https://toncenter.com", "testnet": "https://testnet.toncent
 OVERLAP_SECONDS = 600
 # The app asks about its order often, the free API of the chain allows little.
 CHECK_EVERY_SECONDS = 5
-# After this time an unpaid order is given up.
+# The rate moves, so the amount fixed at checkout is good only for this long.
+PRICE_HOLDS = timedelta(hours=1)
+# Late transfers do not pay, but somebody has to know about them. Later nobody looks.
 WAIT = timedelta(days=3)
 PAGE = 1000
 MAX_PAGES = 20
 NANO = 10**9
 
 
-class ChainUnavailable(TryLater):
+class ChainUnavailable(Exception):
     pass
 
 
@@ -45,6 +47,10 @@ def amount_for(total: int) -> Decimal:
     if rate is None:
         raise Refusal("method_not_allowed")
     return (Decimal(total) / 100 / rate).quantize(Decimal("0.01"), ROUND_UP)
+
+
+def price_holds(order: Order) -> bool:
+    return timezone.now() < order.created_at + PRICE_HOLDS
 
 
 def nanotons(order: Order) -> int:
@@ -109,6 +115,16 @@ def waiting_orders() -> QuerySet[Order]:
     )
 
 
+def find_problem(order: Order, amount: int, sent_at: int) -> str:
+    """Why this transfer does not pay the order. Empty when it does."""
+    came = f"{(Decimal(amount) / NANO).normalize():f} TON came"
+    if amount < nanotons(order):
+        return f"{came}, the price is {order.ton_amount.normalize():f}"
+    if sent_at > (order.created_at + PRICE_HOLDS).timestamp():
+        return f"{came} later than an hour after the checkout"
+    return ""
+
+
 def settle_orders() -> int:
     """Mark the orders whose transfer has arrived. Returns how many."""
     waiting = {order.code: order for order in waiting_orders()}
@@ -116,13 +132,14 @@ def settle_orders() -> int:
         return 0
     since = int(min(order.created_at for order in waiting.values()).timestamp()) - OVERLAP_SECONDS
     settled = 0
-    for transaction in fetch_transactions(since):
+    # Oldest first: a wrong transfer is reported even if the right one came after it.
+    for transaction in reversed(fetch_transactions(since)):
         code, amount = received(transaction)
         order = waiting.get(code)
-        if order is None:
+        if not amount or order is None or transaction["hash"] in order.wrong_transfers:
             continue
-        if amount < nanotons(order):
-            logger.warning("Order %s: the transfer is smaller than the price", code)
+        if problem := find_problem(order, amount, transaction["now"]):
+            report_wrong_transfer(code, transaction["hash"], problem)
             continue
         del waiting[code]
         mark_paid(code, transaction["hash"])
@@ -135,7 +152,10 @@ def refresh(order: Order) -> Order:
     waiting = order.method == Order.Method.TON and order.status == Order.Status.PENDING
     # One key for all buyers: the limit of the network is for all of them together.
     if waiting and settings.TON_WALLET and cache.add("ton-check", True, CHECK_EVERY_SECONDS):
-        settle_orders()
+        try:
+            settle_orders()
+        except ChainUnavailable:
+            return order
         return with_items(Order.objects.filter(pk=order.pk)).get()
     return order
 
