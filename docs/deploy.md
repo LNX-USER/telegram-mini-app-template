@@ -30,7 +30,12 @@ You need a Linux server with [Docker](https://docs.docker.com/engine/install/) 2
    | `TELEGRAM_BOT_TOKEN` | From @BotFather. Required |
    | `DOMAIN` | `app.example.com`, without `https://`. Required |
    | `SUPPORT_CONTACT`, `TERMS_URL` | Required by Telegram if you take payments |
-   | `ADMIN_IDS` | Telegram IDs that may use `/broadcast` and hear about refused payments |
+   | `ADMIN_IDS` | Telegram IDs that hear about every paid order and refused payment, and may use `/broadcast` |
+   | `APP_NAME` | The name in the bot and the admin |
+   | `CURRENCY` | The currency of the menu, `USD` by default. Choose it before the first order. Currencies without cents, or with three digits, need changes in the code |
+   | `PROVIDER_TOKEN` | Card payments, see [telegram.md](telegram.md#connect-card-payments). Empty turns them off |
+   | `TON_WALLET` | TON payments, see [TON](#ton). Empty turns them off |
+   | `INVITE_BONUS` | Bonuses for an invite in cents, see [Invites](#invites). 200 by default, 0 turns it off |
 
    `WEB_APP_URL` stays empty, the server takes it from `DOMAIN`.
 
@@ -50,7 +55,7 @@ You need a Linux server with [Docker](https://docs.docker.com/engine/install/) 2
 
    If the ID is already taken, use the two commands from [telegram.md](telegram.md#create-an-administrator): put `docker compose -f compose.prod.yml exec api python` in place of `DJANGO_DEBUG=1 uv run`.
 
-7. The shop is empty. Add your products at `https://your-domain/admin/`, or take the demo ones:
+7. The menu is empty. Add your products at `https://your-domain/admin/`, or take the demo ones:
 
    ```bash
    docker compose -f compose.prod.yml exec api python manage.py demo
@@ -100,14 +105,33 @@ docker compose -f compose.prod.yml up -d
 
 `docker compose -f compose.prod.yml down` keeps the data. The same command with `-v` deletes it for good.
 
+## Orders
+
+`ADMIN_IDS` get a message from the bot about every paid order, with the items, the address and the comment. Each of them must press `/start` in the bot first.
+
+Orders are in the admin, Orders. A paid order of goods starts as being made. Move it with the actions "Step: on the way" and "Step: delivered", the buyer gets a message each time.
+
+## Refunds
+
+Only a superuser can refund. Tick the order and choose an action.
+
+- Stars and bonuses: "Refund now" sends them back.
+- Card and TON: return the money yourself, in the dashboard of the provider or from your wallet, then "Mark as refunded". This action only closes the order, it sends nothing.
+
+A refund also takes back the invite bonus this order brought, as far as it is not spent yet.
+
+## Invites
+
+The inviter gets `INVITE_BONUS` once per friend, when the friend's first order by card or TON is paid. Someone can invite their own second account, so keep the bonus below the price of your cheapest product. The default is 2.00, the cheapest demo product costs 2.20.
+
 ## TON
 
-- Set `TON_WALLET` to sell physical goods. The wallet must be active: send any transfer from it once.
+- Set `TON_WALLET` to offer TON for goods. The wallet must be active: send any transfer from it once.
+- The rate comes from tonapi.io. While there is no rate, TON is not offered.
 - To rehearse without money, set `TON_NETWORK=testnet` and use a testnet wallet.
 - `TONCENTER_API_KEY` raises the request limit. The key is free, from @tonapibot.
 - The server looks for the transfer on the chain by the code in its comment. If the buyer closes the app, the `ton` container finds the payment within minutes. An order waits for three days.
-- Paid orders and delivery addresses are in the admin, Orders. Nobody sends you a message about them.
-- A refund in TON is a transfer you make by hand. The refund button is for Stars only.
+- A transfer smaller than the price does not pay the order. The log says which one, return it by hand.
 
 ## What is closed from outside
 

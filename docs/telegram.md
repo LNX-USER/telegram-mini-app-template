@@ -52,21 +52,40 @@ DJANGO_DEBUG=1 uv run manage.py shell -c "from users.models import CustomUser; C
 DJANGO_DEBUG=1 uv run manage.py changepassword 123
 ```
 
+## Connect card payments
+
+Goods can be paid by card once your bot has a payment provider. Start with a test one, no money moves.
+
+1. In [@BotFather](https://t.me/BotFather) send `/mybots` and choose your bot.
+2. Open Bot Settings, then Payments.
+3. Choose Stripe, then **Stripe TEST MODE**, and follow the bot of the provider.
+4. Back in @BotFather copy the token of the provider and put it into `.env`:
+
+   ```bash
+   PROVIDER_TOKEN=...
+   ```
+
+5. Restart `python dev.py`. Pay with the test card `4242 4242 4242 4242`, real cards do not work in test mode.
+
+The steps come from [Telegram's guide to payments](https://core.telegram.org/bots/payments). Read its checklist before you switch to a live token.
+
 ## What to try
 
 - Open the app from the button under `/start` and from the bot's profile.
-- Open the chest, then switch the theme of Telegram.
-- Press Telegram's back button in the shop.
-- Send your invite link to a second account. The bonus comes when that account opens the app for the first time.
-- Put your Telegram ID into `ADMIN_IDS`, restart, write any message to the bot and reply to it with `/broadcast`.
+- Order a coffee and pay by card. The bot writes that the order is paid.
+- In the admin open Orders, tick it and run "Step: on the way". The app and the chat show the new step.
+- Buy the guide for Stars and read a recipe, then switch the theme of Telegram.
+- Press Telegram's back button on any screen but the menu.
+- Send your invite link to a second account. The bonuses come when that account pays for its first order by card or TON.
+- Put your Telegram ID into `ADMIN_IDS` and restart. You get a message about every paid order. Write any message to the bot and reply to it with `/broadcast`.
 
 ## Stars are real money
 
-There are no test Stars in a normal chat. To check a payment, make a cheap product in the admin, buy it, then return the Stars: Orders, tick the order, action Refund Stars.
+There are no test Stars in a normal chat. To check a payment, lower the price of the guide in the admin, buy it, then return the Stars: Orders, tick the order, action "Refund now". The guide closes again.
 
-Before you sell anything, fill in `SUPPORT_CONTACT` and `TERMS_URL`. Telegram requires a bot that takes Stars to answer `/paysupport` and `/terms`. While they are empty, the bot stays silent.
+Before you sell anything, fill in `SUPPORT_CONTACT` and `TERMS_URL`. Telegram requires a bot that takes payments to answer `/paysupport` and `/terms`. While they are empty, the bot stays silent.
 
-Digital goods are sold for Stars only. TON is for things you can send by post. To show those, set `TON_WALLET`, the details are in [deploy.md](deploy.md#ton).
+Digital goods are sold for Stars only. Cards, TON and bonuses are for things you bring or send. TON is offered when `TON_WALLET` is set, the details are in [deploy.md](deploy.md#ton).
 
 ## If something is wrong
 
@@ -77,6 +96,8 @@ Digital goods are sold for Stars only. TON is for things you can send by post. T
 | "Telegram did not confirm who you are" | The app was opened from another bot. The token in `.env` must belong to this one |
 | The emulator is gone | It turns off when a token is set. Empty `TELEGRAM_BOT_TOKEN` to get it back |
 | The bot complains about a conflict | The same token runs somewhere else. One bot, one copy |
-| The T-shirt is not in the shop | TON goods are hidden until `TON_WALLET` is set |
+| No card at checkout | `PROVIDER_TOKEN` is empty |
+| No TON at checkout | `TON_WALLET` is empty, or there is no rate for your `CURRENCY`. The log of the API tells |
+| No message about an order | That account has never pressed `/start` in the bot |
 
 Next: [put it on a server](deploy.md).
