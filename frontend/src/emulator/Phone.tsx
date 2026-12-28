@@ -42,7 +42,7 @@ export function Phone({ launch, theme, onInvited, onTelegram, onApi }: Props) {
         )}
         <p>
           Your Mini App
-          <span>mini app</span>
+          <span>emulator</span>
         </p>
       </header>
 
