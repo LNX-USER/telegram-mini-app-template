@@ -98,4 +98,4 @@ Python 3.13, Django 6.1, aiogram 3, React 19, TypeScript 6, Vite 8, Postgres 18.
 
 [MIT](LICENSE): take this boilerplate, change it, sell what you build.
 
-If you would rather have it built for you, write to me at https://lnx-usr.dev.
+If you have a question or would rather have it built for you, write to me on Telegram, [@LNX_USR](https://t.me/LNX_USR). My other work is at https://lnx-usr.dev.

@@ -98,4 +98,4 @@ Python 3.13, Django 6.1, aiogram 3, React 19, TypeScript 6, Vite 8, Postgres 18.
 
 [MIT](LICENSE): бери, меняй, продавай то, что получилось.
 
-Если хочешь, чтобы сделали за тебя, напиши мне: https://lnx-usr.dev.
+Если есть вопрос или хочешь, чтобы сделали за тебя, напиши мне в Telegram: [@LNX_USR](https://t.me/LNX_USR). Другие мои работы: https://lnx-usr.dev.
