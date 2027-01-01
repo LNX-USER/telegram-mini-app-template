@@ -15,8 +15,10 @@ export interface WebApp {
   setHeaderColor(color: string): void;
   setBackgroundColor(color: string): void;
   setBottomBarColor(color: string): void;
-  onEvent(event: 'themeChanged', handler: () => void): void;
-  offEvent(event: 'themeChanged', handler: () => void): void;
+  addToHomeScreen(): void;
+  checkHomeScreenStatus(callback: (status: HomeScreenStatus) => void): void;
+  onEvent(event: AppEvent, handler: () => void): void;
+  offEvent(event: AppEvent, handler: () => void): void;
   openInvoice(url: string, onClose: (status: InvoiceStatus) => void): void;
   openTelegramLink(url: string): void;
   BackButton: {
@@ -46,6 +48,11 @@ export interface MainButtonParams {
   is_visible?: boolean;
   is_active?: boolean;
 }
+
+type AppEvent = 'themeChanged' | 'homeScreenAdded';
+
+/** Some phones cannot tell, they answer 'unknown'. */
+export type HomeScreenStatus = 'unsupported' | 'unknown' | 'added' | 'missed';
 
 export type InvoiceStatus = 'paid' | 'cancelled' | 'failed' | 'pending';
 
@@ -84,6 +91,17 @@ export function openInvoice(link: string): Promise<InvoiceStatus> {
 export function share(url: string, text: string) {
   const query = new URLSearchParams({ url, text });
   webApp.openTelegramLink(`https://t.me/share/url?${query}`);
+}
+
+/** Tells if an icon can be offered now, and again when the icon is added. */
+export function watchHomeScreen(tell: (canAdd: boolean) => void) {
+  if (!supports('8.0')) return;
+  const added = () => tell(false);
+  webApp.onEvent('homeScreenAdded', added);
+  webApp.checkHomeScreenStatus((status) =>
+    tell(status === 'missed' || status === 'unknown'),
+  );
+  return () => webApp.offEvent('homeScreenAdded', added);
 }
 
 const PHONES = ['ios', 'android', 'android_x'];

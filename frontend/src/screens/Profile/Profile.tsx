@@ -8,6 +8,7 @@ import { useSession } from '@session/context';
 import { useMoney } from '@session/useMoney';
 import { useFrame } from '@telegram/hooks';
 
+import { HomeScreen } from './HomeScreen';
 import { Invite } from './Invite';
 import { LanguageSwitch } from './LanguageSwitch';
 import { Orders } from './Orders';
@@ -42,6 +43,7 @@ export function Profile() {
       <Orders />
       <Invite />
       <section className={styles.section}>
+        <HomeScreen />
         <LanguageSwitch />
       </section>
     </>

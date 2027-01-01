@@ -25,6 +25,7 @@ const SENTENCES: Record<string, (data: Data) => Line> = {
     note: String(color ?? color_key),
   }),
   web_app_open_invoice: () => ({ text: 'Open the invoice' }),
+  web_app_add_to_home_screen: () => ({ text: 'Add an icon to the home screen' }),
   web_app_open_tg_link: () => ({ text: 'Open a link in Telegram' }),
 };
 

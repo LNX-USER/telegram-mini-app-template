@@ -104,6 +104,7 @@ export const ru: Messages = {
       `Друг сделает первый заказ, а ты получишь ${n} бонусов. Это ${price} на кофе.`,
     inviteButton: 'Отправить приглашение',
     inviteText: 'Хороший кофе прямо в Telegram. Посмотри меню:',
+    homeScreen: 'Добавить на главный экран',
     language: 'Язык',
   },
   errors: {

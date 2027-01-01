@@ -89,6 +89,18 @@ test('a colour can be named by its part of the theme', () => {
   ]);
 });
 
+test('an icon on the home screen is added once', () => {
+  startHost();
+  appSays('web_app_check_home_screen');
+  expect(lastAnswer()).toMatchObject({ eventData: { status: 'missed' } });
+
+  appSays('web_app_add_to_home_screen');
+  expect(lastAnswer()).toMatchObject({ eventType: 'home_screen_added' });
+
+  appSays('web_app_check_home_screen');
+  expect(lastAnswer()).toMatchObject({ eventData: { status: 'added' } });
+});
+
 test('messages of other windows are ignored', () => {
   const onEvent = vi.fn();
   startHost({ onEvent });

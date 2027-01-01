@@ -59,6 +59,8 @@ export function createHost(
   const colorOf = ({ color, color_key }: EventData) =>
     (color as string | undefined) ?? THEMES[theme()][color_key as string];
 
+  let onHomeScreen = false;
+
   const replies: Record<string, (data: EventData) => void> = {
     web_app_request_theme: () => send('theme_changed', { theme_params: THEMES[theme()] }),
     web_app_request_viewport: () =>
@@ -77,6 +79,12 @@ export function createHost(
     web_app_set_bottom_bar_color: (data) => on.onColor('bottom', colorOf(data)),
     web_app_open_tg_link: (data) => on.onLink(`https://t.me${String(data.path_full)}`),
     web_app_open_link: (data) => on.onLink(String(data.url)),
+    web_app_check_home_screen: () =>
+      send('home_screen_checked', { status: onHomeScreen ? 'added' : 'missed' }),
+    web_app_add_to_home_screen: () => {
+      onHomeScreen = true;
+      send('home_screen_added');
+    },
     web_app_close: () => on.onClose(),
   };
 

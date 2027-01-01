@@ -111,6 +111,7 @@ export const en = {
       `You get ${n} bonuses after a friend’s first order. That is ${price} off your coffee.`,
     inviteButton: 'Send the invite',
     inviteText: 'Good coffee, right in Telegram. Have a look at the menu:',
+    homeScreen: 'Add to the home screen',
     language: 'Language',
   },
   errors: {
