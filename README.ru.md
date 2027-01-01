@@ -41,7 +41,8 @@ python dev.py
 | Бонусы, которыми платят за заказ, записано каждое изменение | `backend/ledger/` |
 | Приглашения друзей, бонус приходит после оплаты друга | `backend/shop/services/bonuses.py` |
 | Админка: товары, заказы, пользователи | `admin.py` в каждом приложении |
-| Рассылка всем прямо из бота | `bot/handlers/broadcast.py` |
+| Рассылка всем прямо из бота, кто его заблокировал, того она пропускает | `bot/handlers/broadcast.py` |
+| Иконка приложения на главном экране телефона | `frontend/src/screens/Profile/HomeScreen.tsx` |
 | Светлая и тёмная темы, русский и английский | `frontend/src/styles/tokens.css`, `frontend/src/i18n/` |
 | Эмулятор Telegram в браузере | `frontend/src/emulator/`, `backend/emulator/` |
 | Тесты и CI | `tests/` рядом с кодом, `.github/workflows/ci.yml` |
@@ -94,7 +95,7 @@ Telegram подписывает данные того, кто открыл пр�
 
 ## Версии и лицензия
 
-Python 3.13, Django 6.1, aiogram 3, React 19, TypeScript 6, Vite 8, Postgres 18. Хочешь помочь? Загляни в [CONTRIBUTING.md](CONTRIBUTING.md). Нашёл дыру? Тебе в [SECURITY.md](SECURITY.md).
+Python 3.13, Django 6.1, aiogram 3, React 19, TypeScript 6, Vite 8, Postgres 18. Что нового: [CHANGELOG.md](CHANGELOG.md). Что-то сломалось или чего-то не хватает? [Напиши issue](https://github.com/LNX-USER/telegram-mini-app-template/issues/new/choose), можно по-русски. Хочешь помочь? Загляни в [CONTRIBUTING.md](CONTRIBUTING.md). Нашёл дыру? Тебе в [SECURITY.md](SECURITY.md).
 
 [MIT](LICENSE): бери, меняй, продавай то, что получилось.
 

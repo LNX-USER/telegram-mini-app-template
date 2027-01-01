@@ -1,0 +1,11 @@
+name: Something is missing
+description: A feature or a guide you would like to have. Можно писать по-русски.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What are you building, and what do you lack
+      description: A few words about your app help more than a ready solution.
+    validations:
+      required: true

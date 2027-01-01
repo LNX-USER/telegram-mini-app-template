@@ -1,0 +1,27 @@
+name: Something is broken
+description: It does not start, or works not the way you expected. Можно писать по-русски.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what you got. Remove tokens from the log.
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - The emulator, python dev.py
+        - The emulator, docker compose up
+        - A real bot on my computer
+        - A server, compose.prod.yml
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      placeholder: Windows 11, Python 3.13, Node 22

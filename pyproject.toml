@@ -1,6 +1,6 @@
 [project]
 name = "telegram-base-template"
-version = "2.0.0"
+version = "2.1.0"
 description = "Starter for Telegram Mini Apps: Django API, React app and aiogram bot."
 readme = "README.md"
 license = "MIT"
