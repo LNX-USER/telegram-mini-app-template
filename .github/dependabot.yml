@@ -4,10 +4,18 @@ updates:
     directory: /
     schedule: { interval: monthly }
     groups: { python: { patterns: ["*"] } }
+    ignore:
+      # aiogram 3 needs magic-filter below 1.1.
+      - { dependency-name: magic-filter, versions: [">=2"] }
   - package-ecosystem: npm
     directory: /frontend
     schedule: { interval: monthly }
     groups: { frontend: { patterns: ["*"] } }
+    ignore:
+      # typescript-eslint does not support TypeScript 7 yet.
+      - { dependency-name: typescript, versions: [">=7"] }
+      # Keep the types on the Node version from the Dockerfile.
+      - { dependency-name: "@types/node", versions: [">=25"] }
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
