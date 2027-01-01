@@ -2,7 +2,7 @@ import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 
-from aiogram.exceptions import TelegramAPIError, TelegramRetryAfter
+from aiogram.exceptions import TelegramAPIError, TelegramForbiddenError, TelegramRetryAfter
 
 logger = logging.getLogger(__name__)
 
@@ -27,9 +27,12 @@ class Pace:
         self._next = max(self._next, until)
 
 
-async def send_to_all(send: Callable[[int], Awaitable], user_ids: list[int]) -> int:
-    """Send one message to everybody. Returns how many people got it."""
+async def send_to_all(
+    send: Callable[[int], Awaitable], user_ids: list[int]
+) -> tuple[int, list[int]]:
+    """Send one message to everybody. Returns how many people got it and who blocked the bot."""
     pace = Pace()
+    unreachable = []
 
     async def deliver(user_id: int) -> bool:
         while True:
@@ -39,9 +42,11 @@ async def send_to_all(send: Callable[[int], Awaitable], user_ids: list[int]) -> 
             except TelegramRetryAfter as error:
                 pace.pause(error.retry_after)
                 await pace.turn()
+            except TelegramForbiddenError:
+                unreachable.append(user_id)
+                return False
             except TelegramAPIError as error:
-                # Mostly people who blocked the bot. After a network error the
-                # message may have arrived, so it is not sent again.
+                # After a network error the message may have arrived, so it is not sent again.
                 logger.info("Not delivered to %s: %s", user_id, type(error).__name__)
                 return False
 
@@ -50,4 +55,4 @@ async def send_to_all(send: Callable[[int], Awaitable], user_ids: list[int]) -> 
         for user_id in user_ids:
             await pace.turn()
             tasks.append(group.create_task(deliver(user_id)))
-    return sum(task.result() for task in tasks)
+    return sum(task.result() for task in tasks), unreachable

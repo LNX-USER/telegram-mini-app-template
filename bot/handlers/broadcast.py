@@ -84,13 +84,18 @@ async def start_sending(
         await query.message.edit_text(f"Sending. People: {len(user_ids)}.")
         keyboard = with_button(query.from_user.language_code)
         chat_id = query.message.chat.id
-        sent = await send_to_all(
+        sent, unreachable = await send_to_all(
             lambda user_id: bot.copy_message(
                 user_id, chat_id, callback_data.message_id, reply_markup=keyboard
             ),
             user_ids,
         )
         await query.message.edit_text(f"Sent: {sent}. Not delivered: {len(user_ids) - sent}.")
+    try:
+        await backend.report_unreachable(unreachable)
+    except (BackendUnavailable, BackendRefused) as error:
+        # The next broadcast will find them again.
+        logger.warning("Not saved who blocked the bot: %s", error)
 
 
 @router.callback_query(F.data == CANCEL)

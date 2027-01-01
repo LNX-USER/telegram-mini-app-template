@@ -11,6 +11,10 @@ class UserSerializer(serializers.ModelSerializer):
         fields = ("telegram_id", "username", "first_name", "avatar", "bonuses", "referral_code")
 
 
+class UnreachableSerializer(serializers.Serializer):
+    user_ids = serializers.ListField(child=serializers.IntegerField(min_value=1), max_length=500)
+
+
 class BotUserSerializer(serializers.Serializer):
     telegram_id = serializers.IntegerField(min_value=1)
     username = serializers.CharField(max_length=64, allow_blank=True, default="")

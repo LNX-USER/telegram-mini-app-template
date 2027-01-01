@@ -18,6 +18,11 @@ class CustomUser(AbstractBaseUser, PermissionsMixin):
         "self", on_delete=models.SET_NULL, null=True, blank=True, related_name="referrals"
     )
     is_active = models.BooleanField(default=True)
+    unreachable_since = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="A broadcast found that the bot may not write to them. /start clears it.",
+    )
     is_staff = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True, null=True)
 

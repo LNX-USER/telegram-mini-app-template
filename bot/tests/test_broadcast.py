@@ -75,6 +75,7 @@ class BroadcastTest(BotTestCase):
         await self.tap_send()
         self.assertEqual(sorted(self.recipients()), [1, 1, 1, 1, 1, 2, 3])
         self.assertEqual(self.sent(EditMessageText)[-1].text, "Sent: 2. Not delivered: 1.")
+        self.backend.report_unreachable.assert_awaited_once_with([2])
 
     async def test_a_second_tap_during_the_broadcast_is_refused(self):
         release = asyncio.Event()
@@ -117,7 +118,7 @@ class PaceTest(unittest.IsolatedAsyncioTestCase):
                 raise TelegramRetryAfter(mock.Mock(), "slow down", pause)
 
         with mock.patch.object(broadcast, "INTERVAL", interval):
-            self.assertEqual(await broadcast.send_to_all(send, [1, 2, 3, 4]), 4)
+            self.assertEqual(await broadcast.send_to_all(send, [1, 2, 3, 4]), (4, []))
         return times
 
     async def test_messages_never_go_faster_than_allowed(self):

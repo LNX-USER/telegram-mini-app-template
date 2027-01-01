@@ -1,4 +1,5 @@
 from django.db import transaction
+from django.utils import timezone
 
 from .models import CustomUser
 
@@ -30,6 +31,18 @@ def sync_user(
             setattr(user, name, profile[name])
         user.save(update_fields=changed)
     return user
+
+
+def mark_reachable(telegram_id: int) -> None:
+    CustomUser.objects.filter(pk=telegram_id).exclude(unreachable_since=None).update(
+        unreachable_since=None
+    )
+
+
+def mark_unreachable(telegram_ids: list[int]) -> None:
+    CustomUser.objects.filter(pk__in=telegram_ids, unreachable_since=None).update(
+        unreachable_since=timezone.now()
+    )
 
 
 @transaction.atomic

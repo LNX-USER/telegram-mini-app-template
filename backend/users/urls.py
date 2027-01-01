@@ -7,4 +7,5 @@ urlpatterns = [
     # The proxy blocks /api/bot/ from outside, see deploy/Caddyfile.
     path("bot/users/", views.BotUserView.as_view()),
     path("bot/users/ids/", views.BotUserIdsView.as_view()),
+    path("bot/users/unreachable/", views.BotUnreachableView.as_view()),
 ]

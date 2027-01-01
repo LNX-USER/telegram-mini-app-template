@@ -19,6 +19,21 @@ class BotEndpointsTest(TestCase):
         response = self.client.get("/api/bot/users/ids/", headers=BOT)
         self.assertEqual(response.json(), {"user_ids": [7]})
 
+    def test_a_broadcast_skips_who_blocked_the_bot_until_they_press_start(self):
+        for user_id in (7, 8):
+            CustomUser.objects.create_user(user_id)
+
+        def recipients():
+            return self.client.get("/api/bot/users/ids/", headers=BOT).json()["user_ids"]
+
+        url, data = "/api/bot/users/unreachable/", {"user_ids": [8, 99]}
+        response = self.client.post(url, data, "application/json", headers=BOT)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(recipients(), [7])
+
+        self.client.post("/api/bot/users/", {"telegram_id": 8}, "application/json", headers=BOT)
+        self.assertEqual(recipients(), [7, 8])
+
     def test_the_secret_is_required(self):
         for secret in ("", "wrong"):
             response = self.client.get("/api/bot/users/ids/", headers={"X-Bot-Secret": secret})

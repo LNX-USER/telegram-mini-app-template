@@ -59,6 +59,11 @@ class Backend:
     async def user_ids(self) -> list[int]:
         return (await self.request("GET", "users/ids/", timeout=60))["user_ids"]
 
+    async def report_unreachable(self, user_ids: list[int]) -> None:
+        for start in range(0, len(user_ids), 500):
+            data = {"user_ids": user_ids[start : start + 500]}
+            await self.request("POST", "users/unreachable/", data)
+
     async def pre_checkout_error(self, code: str, user_id: int, currency: str, amount: int) -> str:
         data = {"code": code, "user_id": user_id, "currency": currency, "amount": amount}
         # Telegram waits for an answer for 10 seconds.
